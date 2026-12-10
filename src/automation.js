@@ -1,0 +1,75 @@
+// Feed ingest and the Chief AI auto-run. Auto-run never publishes: it stops at "Human approval".
+const Parser = require('rss-parser');
+const cron = require('node-cron');
+const { q, one, many, log, settings } = require('./db');
+const pipeline = require('./pipeline');
+const ai = require('./ai');
+
+const parser = new Parser({ timeout: 20000, headers: { 'User-Agent': 'NewsDesk24/1.0 (+feed reader)' } });
+
+async function fetchFeed(feed) {
+  try {
+    const f = await parser.parseURL(feed.url);
+    let added = 0;
+    for (const it of (f.items || []).slice(0, 30)) {
+      const guid = String(it.guid || it.link || it.title).slice(0, 500);
+      const summary = (it.contentSnippet || it.summary || '').replace(/\s+/g, ' ').slice(0, 1500);
+      const r = await q(`INSERT INTO feed_items (feed_id, guid, title, link, summary, published_at)
+        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (guid) DO NOTHING`,
+        [feed.id, guid, (it.title || '(untitled)').slice(0, 300), it.link || null, summary, it.isoDate ? new Date(it.isoDate) : null]);
+      added += r.rowCount;
+    }
+    await q('UPDATE feeds SET last_fetched_at=now(), last_error=NULL WHERE id=$1', [feed.id]);
+    return added;
+  } catch (e) {
+    await q('UPDATE feeds SET last_fetched_at=now(), last_error=$2 WHERE id=$1', [feed.id, e.message.slice(0, 300)]);
+    return 0;
+  }
+}
+
+async function fetchAllFeeds() {
+  const feeds = await many('SELECT * FROM feeds WHERE active');
+  let total = 0;
+  for (const f of feeds) total += await fetchFeed(f);
+  if (feeds.length) await log('News AI', `Scanned ${feeds.length} feed${feeds.length > 1 ? 's' : ''}, found ${total} new item${total === 1 ? '' : 's'}`);
+  return total;
+}
+
+let running = false;
+async function autoRun({ force = false } = {}) {
+  if (running) return 'Already running';
+  const s = await settings(true);
+  if (!force && s.auto_pipeline !== 'true') return 'Auto-run is off';
+  if (!ai.isConfigured()) { await log('Chief AI Administrator', 'Auto-run skipped: OPENAI_API_KEY is not set'); return 'AI offline'; }
+  running = true;
+  try {
+    await log('Chief AI Administrator', 'Started a news cycle');
+    await fetchAllFeeds();
+    const limit = Math.max(0, parseInt(s.auto_draft_limit, 10) || 0);
+    const fresh = await many(`SELECT id FROM feed_items WHERE article_id IS NULL AND created_at > now() - interval '2 days'
+      ORDER BY published_at DESC NULLS LAST LIMIT $1`, [limit]);
+    for (const it of fresh) { try { await pipeline.draftFromFeedItem(it.id); } catch (e) { await log('News AI', 'Draft failed: ' + e.message); } }
+    const work = await many(`SELECT id FROM articles WHERE status IN ('draft','edit','fact','seo') ORDER BY updated_at LIMIT 8`);
+    for (const w of work) {
+      // Carry each story as far as it can go in one cycle; it always stops at Human approval.
+      for (let step = 0; step < 4; step++) {
+        try {
+          const held = await pipeline.runStage(w.id);
+          const now = await one('SELECT status FROM articles WHERE id=$1', [w.id]);
+          if (held || !now || now.status === 'review') break;
+        } catch (e) { await log('Chief AI Administrator', 'Step failed: ' + e.message, w.id); break; }
+      }
+    }
+    const waiting = await one(`SELECT count(*)::int n FROM articles WHERE status='review'`);
+    await log('Chief AI Administrator', `Cycle finished. ${waiting.n} stor${waiting.n === 1 ? 'y waits' : 'ies wait'} for human approval`);
+    return 'Done';
+  } finally { running = false; }
+}
+
+function start() {
+  const every = Math.max(10, parseInt(process.env.AUTO_RUN_MINUTES, 10) || 30);
+  cron.schedule(`*/${Math.min(every, 59)} * * * *`, () => autoRun().catch(e => console.error('autoRun', e)));
+  console.log(`Chief AI auto-run checks every ${Math.min(every, 59)} minutes (only acts when switched on in Settings)`);
+}
+
+module.exports = { fetchFeed, fetchAllFeeds, autoRun, start, isRunning: () => running };

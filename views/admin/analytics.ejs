@@ -1,0 +1,21 @@
+<%- include('top') %>
+<% const mx = Math.max(1, ...days.map(d => d.n)); const cmx = Math.max(1, ...byCat.map(c => c.n)); %>
+<div class="ph"><div><h1>Analytics</h1><p class="mute">Counted by the site itself. <%= site.ga_id ? 'Google Analytics (' + site.ga_id + ') is also running for full detail.' : 'Add your Google Analytics ID in Settings for full detail.' %></p></div>
+<% if (site.ga_id) { %><a class="btn sm" href="https://analytics.google.com/" target="_blank" rel="noopener">Open Google Analytics ↗</a><% } %></div>
+<div class="box"><h3>Page views, last 14 days</h3>
+  <div class="dbars"><% days.forEach(d => { %><div title="<%= d.d %>: <%= num(d.n) %>"><b><%= num(d.n) %></b><i style="height:<%= (d.n / mx * 100).toFixed(1) %>%"></i><em><%= d.d %></em></div><% }) %></div>
+  <% if (!days.length) { %><p class="mute">No views yet.</p><% } %>
+</div>
+<div class="two">
+  <div class="box scroll"><h3>Top stories, last 30 days</h3>
+    <table class="stack"><thead><tr><th>Story</th><th>Section</th><th class="r">Views</th></tr></thead><tbody>
+    <% top.forEach(t => { %><tr><td data-l="Story"><a href="/admin/articles/<%= t.id %>"><%= t.title %></a></td><td data-l="Section"><%= t.category_name %></td><td data-l="Views" class="r"><%= num(t.views) %></td></tr><% }) %>
+    <% if (!top.length) { %><tr><td colspan="3" class="mute">No published stories yet.</td></tr><% } %></tbody></table></div>
+  <div class="box"><h3>Views by section</h3>
+    <% byCat.forEach(c => { %><div class="hb"><span><%= c.name %></span><div><i style="width:<%= (c.n / cmx * 100).toFixed(1) %>%"></i></div><span class="r"><%= num(c.n) %></span></div><% }) %>
+    <h3 style="margin-top:18px">Ad performance</h3>
+    <% ads.forEach(a => { %><div class="hb"><span><%= a.advertiser %></span><div><i style="width:<%= Math.min(100, a.clicks / Math.max(1, a.impressions) * 100 / 5 * 100).toFixed(1) %>%"></i></div><span class="r"><%= (a.clicks / Math.max(1, a.impressions) * 100).toFixed(2) %>% CTR</span></div><% }) %>
+    <% if (!ads.length) { %><p class="mute">No ad impressions yet.</p><% } %>
+  </div>
+</div>
+<%- include('bottom') %>

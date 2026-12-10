@@ -1,0 +1,47 @@
+# NewsDesk 24: app + Postgres. Works as-is in Coolify ("Docker Compose" build pack) or with `docker compose up -d`.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://newsdesk:${POSTGRES_PASSWORD}@db:5432/newsdesk
+      SESSION_SECRET: ${SESSION_SECRET}
+      PUBLIC_URL: ${PUBLIC_URL}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+      SITE_NAME: ${SITE_NAME:-NewsDesk 24}
+      SITE_TAGLINE: ${SITE_TAGLINE:-Your trusted source for news, 24/7}
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      N8N_API_KEY: ${N8N_API_KEY:-}
+      N8N_PUBLISH_WEBHOOK: ${N8N_PUBLISH_WEBHOOK:-}
+      GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
+      ADSENSE_CLIENT: ${ADSENSE_CLIENT:-}
+      AUTO_RUN_MINUTES: ${AUTO_RUN_MINUTES:-30}
+      CURRENCY: ${CURRENCY:-GH₵}
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "3000"
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: newsdesk
+      POSTGRES_USER: newsdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U newsdesk -d newsdesk"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  pgdata:
+  uploads:

@@ -1,0 +1,31 @@
+<%- include('top') %>
+<div class="ph">
+  <div><h1>Control centre</h1><p class="mute"><%= counts.review || 0 %> stor<%= (counts.review || 0) === 1 ? 'y waits' : 'ies wait' %> for your approval<%= sens ? ', ' + sens + ' sensitive' : '' %>.</p></div>
+  <form method="post" action="/admin/autorun"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="pri" data-busy="Starting…" <%= running || !aiOn ? 'disabled' : '' %>><%= running ? 'News cycle running…' : 'Run news cycle now' %></button></form>
+</div>
+<div class="kpis">
+  <div class="box kpi"><span>Page views today</span><b><%= num(viewsToday) %></b><small class="<%= viewsToday >= viewsYday ? 'up' : 'dn' %>"><%= viewsYday ? (viewsToday >= viewsYday ? '+' : '') + Math.round((viewsToday / viewsYday - 1) * 100) + '% vs same time yesterday' : 'No data for yesterday yet' %></small></div>
+  <div class="box kpi"><span>Published today</span><b><%= pubToday %></b><small><%= counts.published || 0 %> live in total</small></div>
+  <a class="box kpi" href="/admin/pipeline"><span>Awaiting human approval</span><b><%= counts.review || 0 %></b><small class="<%= sens ? 'dn' : '' %>"><%= sens %> sensitive</small></a>
+  <div class="box kpi"><span>Ad income this month</span><b><%= money(revMonth, site.currency) %></b><small class="<%= Number(revMonth) >= Number(site.monthly_revenue_target) ? 'up' : 'dn' %>">Target <%= money(site.monthly_revenue_target, site.currency) %></small></div>
+</div>
+<h2 class="h2">AI departments</h2>
+<div class="depts">
+<% DEPTS.forEach((d, i) => { const l = last[d[0]]; %>
+  <div class="box dept <%= i === 0 ? 'chief' : '' %>">
+    <span class="ic c<%= i %>"><%= d[2] %></span>
+    <span><b><%= d[0] %></b><small><%= d[1] %> · <%= work[d[0]] %></small><% if (l) { %><small class="last"><%= ago(l.at) %>: <%= l.message %></small><% } %></span>
+  </div>
+<% }) %>
+</div>
+<div class="two">
+  <div class="box"><h3>Traffic today</h3><p class="mute small">Page views per hour (Accra time), counted by the site. Use Google Analytics for detail.</p>
+    <% const mx = Math.max(10, ...hours); const now = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Accra' })); %>
+    <div class="hbars"><% hours.forEach((v, i) => { %><div title="<%= String(i).padStart(2,'0') %>:00 · <%= num(v) %> views" class="<%= i === now ? 'now' : i > now ? 'later' : '' %>"><i style="height:<%= (v / mx * 100).toFixed(1) %>%"></i><% if (i % 3 === 0) { %><em><%= String(i).padStart(2, '0') %></em><% } %></div><% }) %></div>
+  </div>
+  <div class="box"><h3>Activity log</h3>
+    <ul class="log"><% activity.forEach(a => { %><li><span class="mute"><%= ago(a.at) %></span> <b><%= a.dept %></b> <%= a.message %><% if (a.article_id) { %> <a href="/admin/articles/<%= a.article_id %>">open</a><% } %></li><% }) %>
+    <% if (!activity.length) { %><li class="mute">Nothing yet. Add news sources, then run a news cycle.</li><% } %></ul>
+  </div>
+</div>
+<%- include('bottom') %>

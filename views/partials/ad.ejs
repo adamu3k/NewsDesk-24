@@ -1,0 +1,19 @@
+<%# Usage: include('partials/ad', { c: campaign, slot: adsenseSlotId, size: 'wide'|'box' }) %>
+<% if (c) { %>
+  <aside class="ad <%= size %>">
+    <small>Advertisement</small>
+    <% if (c.video_url && c.placement === 'video') { %>
+      <video src="<%= c.video_url %>" controls muted playsinline preload="none" style="width:100%;border-radius:4px"></video>
+      <% if (c.link_url) { %><a href="/go/<%= c.id %>" rel="sponsored noopener" target="_blank"><%= c.headline || c.advertiser %></a><% } %>
+    <% } else if (c.image_url) { %>
+      <a href="<%= c.link_url ? '/go/' + c.id : '#' %>" rel="sponsored noopener" target="_blank"><img src="<%= c.image_url %>" alt="<%= c.headline || c.advertiser %>"></a>
+    <% } else { %>
+      <a href="<%= c.link_url ? '/go/' + c.id : '#' %>" rel="sponsored noopener" target="_blank" class="adtext"><strong><%= c.advertiser %></strong><%= c.headline || '' %></a>
+    <% } %>
+  </aside>
+<% } else if (site.adsense_client && slot) { %>
+  <aside class="ad <%= size %>"><small>Advertisement</small>
+    <ins class="adsbygoogle" style="display:block" data-ad-client="<%= site.adsense_client %>" data-ad-slot="<%= slot %>" data-ad-format="auto" data-full-width-responsive="true"></ins>
+    <script>(adsbygoogle=window.adsbygoogle||[]).push({});</script>
+  </aside>
+<% } %>

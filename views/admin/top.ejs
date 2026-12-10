@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title><%= title %> | <%= site.site_name %> control centre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/admin.css">
+</head>
+<body>
+<% const nav = [['/admin','Control centre'],['/admin/pipeline','Story pipeline'],['/admin/articles','All stories'],['/admin/feeds','News sources'],['/admin/ads','Advertising'],['/admin/finance','Finance'],['/admin/analytics','Analytics']];
+   if (user.role === 'admin') nav.push(['/admin/users','Users'],['/admin/settings','Settings']); %>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="/admin"><%= site.site_name %><small>AI control centre</small></a>
+    <nav><% nav.forEach(n => { %><a href="<%= n[0] %>" <%- (n[0] === '/admin' ? path === '/admin' || path === '/admin/' : path.startsWith(n[0])) ? 'aria-current="page"' : '' %>><%= n[1] %></a><% }) %></nav>
+    <div class="me">
+      <a href="/" target="_blank">View website ↗</a>
+      <a href="/admin/account"><%= user.name %> · <%= user.role %></a>
+      <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Sign out</button></form>
+    </div>
+  </aside>
+  <main class="main">
+    <% if (!aiOn) { %><div class="flash warn">AI departments are offline: set <code>OPENAI_API_KEY</code> in your environment and restart. Everything else works.</div><% } %>
+    <% if (flash) { %><div class="flash <%= flash.type %>" role="status"><%= flash.msg %></div><% } %>

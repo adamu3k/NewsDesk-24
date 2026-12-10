@@ -1,0 +1,10 @@
+<%- include('head') %>
+<header class="mast"><div class="wrap">
+  <div class="mastside"><%= new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Accra' }) %></div>
+  <a href="/" class="logo-link"><div class="logo"><%= site.site_name %></div><div class="tag"><%= site.tagline %></div></a>
+  <form class="mastside r" action="/search" method="get" role="search"><input name="q" type="search" placeholder="Search news" aria-label="Search news" value="<%= typeof term !== 'undefined' ? term : '' %>"></form>
+</div></header>
+<nav class="secnav" aria-label="Sections"><div class="wrap">
+  <a href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>Top stories</a>
+  <% cats.forEach(c => { %><a href="/section/<%= c.slug %>" <%- path === '/section/' + c.slug ? 'aria-current="page"' : '' %>><%= c.name %></a><% }) %>
+</div></nav>

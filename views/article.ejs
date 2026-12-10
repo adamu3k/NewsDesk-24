@@ -1,0 +1,40 @@
+<%- include('partials/header') %>
+<%
+  const ld = { '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title, description: a.dek, datePublished: a.published_at, dateModified: a.updated_at, articleSection: a.category_name, keywords: (a.tags || []).join(', '), publisher: { '@type': 'Organization', name: site.site_name } };
+  if (a.image_url) ld.image = [a.image_url];
+  if (author) ld.author = { '@type': 'Person', name: author.name }; else ld.author = { '@type': 'Organization', name: site.site_name };
+  const yt = a.video_url && a.video_url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})/);
+%>
+<script type="application/ld+json"><%- JSON.stringify(ld).replace(/</g, '\\u003c') %></script>
+<main class="wrap">
+  <div class="artgrid">
+    <article class="story">
+      <% if (a.sponsored_label) { %><span class="kick sp"><%= a.sponsored_label %></span><% } else { %><a class="kick" href="/section/<%= a.category_slug %>"><%= a.category_name %></a><% } %>
+      <h1><%= a.title %></h1>
+      <p class="dek"><%= a.dek %></p>
+      <div class="by"><%= author ? 'By ' + author.name + ' · ' : '' %><%= fmtDate(a.published_at) %><% if (a.updated_at - a.published_at > 600000) { %> · Updated <%= ago(a.updated_at) %><% } %></div>
+      <% if (yt) { %>
+        <div class="video"><iframe src="https://www.youtube-nocookie.com/embed/<%= yt[1] %>" title="<%= a.title %>" allowfullscreen loading="lazy"></iframe></div>
+      <% } else if (a.video_url) { %>
+        <video class="video" src="<%= a.video_url %>" controls playsinline></video>
+      <% } else if (a.image_url) { %>
+        <figure class="hero"><img src="<%= a.image_url %>" alt=""></figure>
+      <% } %>
+      <div class="body"><%- md(a.body) %></div>
+      <%- include('partials/ad', { c: adIn, slot: site.adsense_slot_article, size: 'wide' }) %>
+      <% if (a.ai_assisted || sources.length) { %>
+      <div class="trust">
+        <% if (a.ai_assisted) { %><p><b>How this story was made.</b> Drafted with the help of AI tools, then edited, fact-checked and approved by <%= approvers.map(x => x.name).join(' and ') || 'our editors' %>.</p><% } %>
+        <% if (sources.length) { %><p><b>Sources</b></p><ul><% sources.forEach(s => { %><li><a href="<%= s.url %>" rel="nofollow noopener" target="_blank"><%= s.title || s.url %></a></li><% }) %></ul><% } %>
+        <% if (site.contact_email) { %><p>Spotted an error? Email <a href="mailto:<%= site.contact_email %>"><%= site.contact_email %></a>.</p><% } %>
+      </div>
+      <% } %>
+      <% if ((a.tags || []).length) { %><p class="tags"><% a.tags.forEach(t => { %><a href="/search?q=<%= encodeURIComponent(t) %>"><%= t %></a><% }) %></p><% } %>
+    </article>
+    <aside class="rail">
+      <%- include('partials/ad', { c: adSide, slot: site.adsense_slot_article, size: 'box' }) %>
+      <% if (related.length) { %><h3>More <%= a.category_name %></h3><div class="relist"><% related.forEach(r => { %><%- include('partials/card', { a: r, showDek: false }) %><% }) %></div><% } %>
+    </aside>
+  </div>
+</main>
+<%- include('partials/footer') %>

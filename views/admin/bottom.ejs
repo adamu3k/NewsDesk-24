@@ -1,0 +1,12 @@
+  </main>
+</div>
+<script>
+// Disable a form's buttons while it submits, so AI calls are not sent twice.
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (f.dataset.confirm && !window.confirm(f.dataset.confirm)) { e.preventDefault(); return; }
+  setTimeout(() => f.querySelectorAll('button').forEach(b => { b.disabled = true; if (b.dataset.busy) b.textContent = b.dataset.busy; }), 0);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<%- include('partials/header') %>
+<main class="wrap">
+  <div class="pagehead"><h1><%= cat.heading %></h1></div>
+  <%- include('partials/ad', { c: adTop, slot: site.adsense_slot_home, size: 'wide' }) %>
+  <% if (!list.length) { %><p class="mute">No <%= cat.name %> stories yet.</p><% } %>
+  <div class="secgrid">
+    <div class="grid g3"><% list.forEach(a => { %><%- include('partials/card', { a }) %><% }) %></div>
+    <aside><%- include('partials/ad', { c: adSide, slot: site.adsense_slot_article, size: 'box' }) %></aside>
+  </div>
+  <nav class="pager"><% if (page > 1) { %><a href="?page=<%= page - 1 %>">← Newer</a><% } %><% if (more) { %><a href="?page=<%= page + 1 %>">Older →</a><% } %></nav>
+</main>
+<%- include('partials/footer') %>

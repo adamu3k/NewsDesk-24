@@ -1,0 +1,31 @@
+<%- include('top') %>
+<% const hid = `<input type="hidden" name="_csrf" value="${csrf}">`; %>
+<div class="ph"><div><h1>News sources</h1><p class="mute">News AI reads these RSS feeds and drafts original stories from them, with the original link kept as a source.</p></div>
+  <form method="post" action="/admin/feeds/fetch"><%- hid %><button class="sm" data-busy="Fetching…">Fetch all now</button></form></div>
+<div class="two">
+  <div class="box">
+    <h3>Feeds</h3>
+    <table class="stack"><thead><tr><th>Name</th><th>Section</th><th>Last check</th><th></th></tr></thead><tbody>
+    <% feeds.forEach(f => { %><tr><td data-l="Name"><b><%= f.name %></b><br><small class="mute brk"><%= f.url %></small><% if (f.last_error) { %><br><small class="dn">Error: <%= f.last_error %></small><% } %></td>
+      <td data-l="Section"><%= f.category_name || '–' %></td><td data-l="Last check"><%= f.last_fetched_at ? ago(f.last_fetched_at) : 'Never' %></td>
+      <td class="r"><form method="post" action="/admin/feeds/<%= f.id %>/toggle"><%- hid %><button class="sm"><%= f.active ? 'On · pause' : 'Paused · resume' %></button></form>
+        <form method="post" action="/admin/feeds/<%= f.id %>/delete" data-confirm="Remove this feed?"><%- hid %><button class="link danger">Remove</button></form></td></tr><% }) %>
+    <% if (!feeds.length) { %><tr><td colspan="4" class="mute">No feeds yet. Add the RSS links of news agencies and official sources you trust.</td></tr><% } %>
+    </tbody></table>
+    <form method="post" action="/admin/feeds" class="form grid3" style="margin-top:14px"><%- hid %>
+      <label>Name<input name="name" placeholder="e.g. Government press releases" required></label>
+      <label>RSS link<input name="url" placeholder="https://…/feed" required></label>
+      <label>Section<select name="category_id"><% cats.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select></label>
+      <button class="pri" data-busy="Checking feed…">Add feed</button>
+    </form>
+  </div>
+  <div class="box">
+    <h3>Latest items</h3>
+    <ul class="items"><% items.forEach(i => { %><li>
+      <div><a href="<%= i.link %>" target="_blank" rel="noopener"><b><%= i.title %></b></a><br><small class="mute"><%= i.feed_name %> · <%= ago(i.published_at || i.created_at) %></small></div>
+      <% if (i.article_id) { %><a class="btn sm" href="/admin/articles/<%= i.article_id %>">Open draft</a><% } else { %><form method="post" action="/admin/feed-items/<%= i.id %>/draft"><%- hid %><button class="sm" data-busy="Drafting…" <%= aiOn ? '' : 'disabled' %>>Draft with News AI</button></form><% } %>
+    </li><% }) %>
+    <% if (!items.length) { %><li class="mute">No items yet.</li><% } %></ul>
+  </div>
+</div>
+<%- include('bottom') %>

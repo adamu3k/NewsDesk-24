@@ -1,0 +1,24 @@
+<%- include('top') %>
+<div class="ph"><h1>Settings</h1></div>
+<form class="box form grid2" method="post" action="/admin/settings"><input type="hidden" name="_csrf" value="<%= csrf %>">
+  <h3 class="full">Brand</h3>
+  <label>Site name<input name="site_name" value="<%= site.site_name %>" required></label>
+  <label>Tagline<input name="tagline" value="<%= site.tagline %>"></label>
+  <label>Public contact and corrections email<input name="contact_email" type="email" value="<%= site.contact_email %>"></label>
+  <label>Currency symbol<input name="currency" value="<%= site.currency %>"></label>
+
+  <h3 class="full">Google</h3>
+  <label>Google Analytics 4 ID<input name="ga_id" value="<%= site.ga_id %>" placeholder="G-XXXXXXXXXX"></label>
+  <p class="mute small">AdSense is set on the Advertising page.</p>
+
+  <h3 class="full">Chief AI Administrator</h3>
+  <label class="check full"><input type="checkbox" name="auto_pipeline" <%= site.auto_pipeline === 'true' ? 'checked' : '' %>> Run news cycles automatically (every <%= process.env.AUTO_RUN_MINUTES || 30 %> minutes): fetch feeds, draft, edit, fact-check and optimise. Stories always stop at Human approval.</label>
+  <label>New drafts per cycle<input name="auto_draft_limit" type="number" min="0" max="20" value="<%= site.auto_draft_limit %>"></label>
+  <p class="mute small">AI model: <code><%= model %></code> (set <code>OPENAI_MODEL</code> to change). Each cycle costs a few OpenAI requests per story.</p>
+
+  <h3 class="full">Distribution and money</h3>
+  <label class="full">n8n webhook for published stories (Social Media AI sends each published story here)<input name="n8n_publish_webhook" value="<%= site.n8n_publish_webhook %>" placeholder="https://adamun8n.online/webhook/…"></label>
+  <label>Monthly ad income target<input name="monthly_revenue_target" type="number" min="0" value="<%= site.monthly_revenue_target %>"></label>
+  <div class="full"><button class="pri">Save settings</button></div>
+</form>
+<%- include('bottom') %>

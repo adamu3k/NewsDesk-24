@@ -1,0 +1,44 @@
+<%- include('top') %>
+<% const hid = `<input type="hidden" name="_csrf" value="${csrf}">`; const PL = { home_top: 'Homepage, wide', sidebar: 'Sidebar box', in_article: 'Inside articles', section_top: 'Section pages, wide', video: 'Video slot (homepage)' }; %>
+<div class="ph"><div><h1>Advertising</h1><p class="mute">Direct campaigns show first. Where no campaign is booked for a space, Google AdSense fills it.</p></div></div>
+<div class="box scroll">
+  <h3>Campaigns</h3>
+  <table class="stack"><thead><tr><th>Advertiser</th><th>Type</th><th>Placement</th><th>Dates</th><th class="r">Impressions</th><th class="r">Clicks</th><th class="r">CTR</th><th class="r">Budget</th><th></th></tr></thead><tbody>
+  <% camps.forEach(c => { %><tr>
+    <td data-l="Advertiser"><b><%= c.advertiser %></b><% if (c.headline) { %><br><small class="mute"><%= c.headline %></small><% } %></td>
+    <td data-l="Type"><%= c.type %></td><td data-l="Placement"><%= PL[c.placement] %></td>
+    <td data-l="Dates"><%= c.starts_on ? new Date(c.starts_on).toLocaleDateString('en-GB') : 'Now' %> to <%= c.ends_on ? new Date(c.ends_on).toLocaleDateString('en-GB') : 'open' %></td>
+    <td data-l="Impressions" class="r"><%= num(c.impressions) %></td><td data-l="Clicks" class="r"><%= num(c.clicks) %></td>
+    <td data-l="CTR" class="r"><%= c.impressions ? (c.clicks / c.impressions * 100).toFixed(2) + '%' : '–' %></td>
+    <td data-l="Budget" class="r"><%= money(c.budget, site.currency) %></td>
+    <td class="r"><form method="post" action="/admin/ads/<%= c.id %>/toggle"><%- hid %><button class="sm"><%= c.active ? 'Live · pause' : 'Paused · start' %></button></form>
+      <% if (user.role === 'admin') { %><form method="post" action="/admin/ads/<%= c.id %>/delete" data-confirm="Delete this campaign?"><%- hid %><button class="link danger">Delete</button></form><% } %></td>
+  </tr><% }) %>
+  <% if (!camps.length) { %><tr><td colspan="9" class="mute">No direct campaigns yet.</td></tr><% } %>
+  </tbody></table>
+</div>
+<div class="two">
+  <form class="box form grid2" method="post" action="/admin/ads?_csrf=<%= csrf %>" enctype="multipart/form-data">
+    <h3 class="full">Book a campaign</h3>
+    <label>Advertiser<input name="advertiser" required></label>
+    <label>Type<select name="type"><option value="banner">Banner</option><option value="direct">Direct (text or image)</option><option value="video">Video</option><option value="sponsored">Sponsored story promo</option></select></label>
+    <label>Placement<select name="placement"><% Object.entries(PL).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %></select></label>
+    <label>Budget (<%= site.currency %>)<input name="budget" type="number" min="0" step="0.01" value="0"></label>
+    <label>Start<input name="starts_on" type="date"></label><label>End<input name="ends_on" type="date"></label>
+    <label class="full">Headline (for text ads)<input name="headline" maxlength="140"></label>
+    <label>Banner image<input type="file" name="image" accept="image/*"></label>
+    <label>Click-through link<input name="link_url" placeholder="https://…"></label>
+    <label class="full">Video file link (.mp4, https) for video ads<input name="video_url" placeholder="https://…/ad.mp4"></label>
+    <button class="pri">Add campaign</button>
+    <p class="mute small full">Sponsored articles: write them as normal stories and fill in the “Sponsored label” so readers can see they are paid.</p>
+  </form>
+  <form class="box form" method="post" action="/admin/ads/adsense"><%- hid %>
+    <h3>Google AdSense</h3>
+    <label>Publisher ID<input name="adsense_client" value="<%= site.adsense_client %>" placeholder="ca-pub-1234567890123456" <%= user.role === 'admin' ? '' : 'disabled' %>></label>
+    <label>Ad unit slot for homepage and sections<input name="adsense_slot_home" value="<%= site.adsense_slot_home %>" placeholder="1234567890"></label>
+    <label>Ad unit slot for articles<input name="adsense_slot_article" value="<%= site.adsense_slot_article %>" placeholder="1234567890"></label>
+    <% if (user.role === 'admin') { %><button class="pri">Save AdSense</button><% } %>
+    <p class="mute small">With a Publisher ID set, the site adds the AdSense script and serves <code>/ads.txt</code> automatically. Record AdSense earnings on the Finance page, or post them from n8n.</p>
+  </form>
+</div>
+<%- include('bottom') %>

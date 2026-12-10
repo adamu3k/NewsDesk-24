@@ -1,0 +1,9 @@
+<%- include('top') %>
+<div class="ph"><h1>My account</h1></div>
+<form class="box form narrow" method="post" action="/admin/account"><input type="hidden" name="_csrf" value="<%= csrf %>">
+  <p><%= user.name %> · <%= user.email %> · <%= user.role %></p>
+  <label>Current password<input name="current" type="password" required autocomplete="current-password"></label>
+  <label>New password (10+ characters)<input name="password" type="password" minlength="10" required autocomplete="new-password"></label>
+  <button class="pri">Change password</button>
+</form>
+<%- include('bottom') %>

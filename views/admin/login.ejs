@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Sign in | <%= site.site_name %></title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/admin.css"></head>
+<body class="loginpage">
+<form method="post" action="/admin/login" class="box login">
+  <h1><%= site.site_name %></h1>
+  <p class="mute">AI control centre. Editors and staff only.</p>
+  <% if (flash) { %><div class="flash <%= flash.type %>"><%= flash.msg %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label>Email<input name="email" type="email" autocomplete="username" required></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="pri">Sign in</button>
+</form>
+</body></html>

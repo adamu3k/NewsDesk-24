@@ -1,0 +1,107 @@
+<%- include('top') %>
+<% const isNew = !a.id; const fr = a.fact_report; const hid = `<input type="hidden" name="_csrf" value="${csrf}">`; const canApprove = ['admin','editor'].includes(user.role); %>
+<div class="ph">
+  <div>
+    <p class="crumbs"><a href="/admin/pipeline">Pipeline</a> / <%= isNew ? 'New story' : 'Story #' + a.id %></p>
+    <h1><%= isNew ? 'New story' : a.title %></h1>
+    <% if (!isNew) { %><p class="chips"><span class="status s-<%= a.status %>"><%= STAGE_LABEL[a.status] %></span><% if (a.sensitive) { %><span class="chip sens">Sensitive: <%= a.sensitive_reason %></span><% } %><% if (a.ai_assisted) { %><span class="chip">AI-assisted</span><% } %><% if (a.status === 'published') { %><a href="/article/<%= a.slug %>" target="_blank">View live ↗</a><% } %></p><% } %>
+  </div>
+</div>
+
+<% if (!isNew) { %>
+<section class="box stagebox">
+  <% if (a.status === 'review') { %>
+    <h3>Human approval</h3>
+    <p>Approvals: <b><%= approvals.length %> of <%= needAppr %></b><%= approvals.length ? ' (' + approvals.map(x => x.name).join(', ') + ')' : '' %>. Sources: <b><%= sources.length %> of <%= needSrc %></b>.</p>
+    <% if (blockers.length) { %><ul class="blockers"><% blockers.forEach(b => { %><li><%= b %></li><% }) %></ul><% } %>
+    <div class="acts">
+      <% if (canApprove && !a.facts_verified_by) { %><form method="post" action="/admin/articles/<%= a.id %>/verify"><%- hid %><button class="sm">I have checked every claim</button></form><% } %>
+      <% if (a.facts_verified_by) { %><span class="ok">✓ Claims checked by <%= verifier ? verifier.name : 'an editor' %></span><% } %>
+      <% if (canApprove) { %><form method="post" action="/admin/articles/<%= a.id %>/approve"><%- hid %><button class="pri" <%= blockers.length ? 'disabled' : '' %>><%= a.sensitive && approvals.length === 0 ? 'Approve (1 of 2)' : 'Approve and publish' %></button></form><% } else { %><span class="mute">An editor must approve this story.</span><% } %>
+      <form method="post" action="/admin/articles/<%= a.id %>/back"><%- hid %><input name="reason" placeholder="Reason for sending back" aria-label="Reason"><button class="sm">Send back to editing</button></form>
+    </div>
+  <% } else if (a.status === 'published') { %>
+    <h3>Published <%= ago(a.published_at) %></h3>
+    <p class="mute"><%= num(a.views) %> views. Approved by <%= approvals.map(x => x.name).join(', ') || 'an editor' %>.</p>
+    <div class="acts"><% if (canApprove) { %><form method="post" action="/admin/articles/<%= a.id %>/unpublish" data-confirm="Take this story off the website?"><%- hid %><button class="sm">Unpublish</button></form><% } %>
+      <form method="post" action="/admin/articles/<%= a.id %>/ai/social"><%- hid %><button class="sm" data-busy="Writing posts…" <%= aiOn ? '' : 'disabled' %>>Write social posts</button></form></div>
+  <% } else if (a.status === 'rejected') { %>
+    <h3>Rejected</h3><form method="post" action="/admin/articles/<%= a.id %>/back"><%- hid %><button class="sm">Reopen in editing</button></form>
+  <% } else { %>
+    <h3>Now at: <%= STAGE_LABEL[a.status] %></h3>
+    <p class="mute">Run the AI for this stage, or move the story on yourself.<%= a.status === 'fact' ? ' Fact check needs ' + needSrc + ' source(s) before it can move on.' : '' %></p>
+    <div class="acts">
+      <form method="post" action="/admin/articles/<%= a.id %>/run"><%- hid %><button class="pri" data-busy="AI working…" <%= aiOn || a.status === 'draft' ? '' : 'disabled' %>>Run <%= { draft: 'and send to Editor AI', edit: 'Editor AI', fact: 'Fact Checker AI', seo: 'SEO AI' }[a.status] %></button></form>
+      <form method="post" action="/admin/articles/<%= a.id %>/advance"><%- hid %><button class="sm">Skip AI, move on</button></form>
+      <% if (canApprove) { %><form method="post" action="/admin/articles/<%= a.id %>/reject" data-confirm="Reject this story?"><%- hid %><button class="sm danger">Reject</button></form><% } %>
+    </div>
+  <% } %>
+</section>
+<% } %>
+
+<div class="editgrid">
+  <form class="box form1" method="post" enctype="multipart/form-data" action="<%= isNew ? '/admin/articles' : '/admin/articles/' + a.id %>?_csrf=<%= csrf %>">
+    <label>Headline<input name="title" value="<%= a.title %>" required maxlength="200"></label>
+    <label>Standfirst (one sentence under the headline)<textarea name="dek" rows="2" maxlength="400"><%= a.dek %></textarea></label>
+    <div class="row">
+      <label>Section<select name="category_id"><option value="">Choose…</option><% cats.forEach(c => { %><option value="<%= c.id %>" <%= a.category_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select></label>
+      <label class="check"><input type="checkbox" name="breaking" <%= a.breaking ? 'checked' : '' %>> Breaking news</label>
+    </div>
+    <label>Story (Markdown: blank line between paragraphs, ## for subheads)<textarea name="body" rows="18" class="mono"><%= a.body %></textarea></label>
+    <div class="row">
+      <label>Main image<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+      <% if (a.image_url) { %><label class="check"><img src="<%= a.image_url %>" alt="" class="thumb"><input type="checkbox" name="remove_image"> Remove</label><% } %>
+    </div>
+    <label>Video link (YouTube or .mp4, optional)<input name="video_url" value="<%= a.video_url || '' %>" placeholder="https://www.youtube.com/watch?v=…"></label>
+    <label>Sponsored label (only for paid content, e.g. "Sponsored by Acme")<input name="sponsored_label" value="<%= a.sponsored_label || '' %>"></label>
+    <details <%= a.seo_title ? 'open' : '' %>><summary>Search (SEO)</summary>
+      <label>Search title<input name="seo_title" value="<%= a.seo_title || '' %>" maxlength="80"></label>
+      <label>Search description<textarea name="seo_description" rows="2" maxlength="200"><%= a.seo_description || '' %></textarea></label>
+      <label>Tags, comma separated<input name="tags" value="<%= (a.tags || []).join(', ') %>"></label>
+    </details>
+    <% if (a.status === 'review') { %><p class="mute small">Changing the headline, standfirst or story resets approvals and the fact-check confirmation.</p><% } %>
+    <button class="pri"><%= isNew ? 'Create draft' : 'Save' %></button>
+  </form>
+
+  <% if (!isNew) { %>
+  <div class="sidecol">
+    <section class="box">
+      <h3>Sources (<%= sources.length %>/<%= needSrc %>)</h3>
+      <ul class="srcs"><% sources.forEach(s => { %><li><a href="<%= s.url %>" target="_blank" rel="noopener"><%= s.title || s.url %></a><small class="mute"> · added by <%= s.added_by || 'staff' %></small>
+        <form method="post" action="/admin/articles/<%= a.id %>/sources/<%= s.id %>/delete"><%- hid %><button class="link">Remove</button></form></li><% }) %></ul>
+      <form method="post" action="/admin/articles/<%= a.id %>/sources" class="mini"><%- hid %><input name="url" placeholder="https://…" required aria-label="Source link"><input name="title" placeholder="Who or what (e.g. Ghana Statistical Service)" aria-label="Source name"><button class="sm">Add source</button></form>
+    </section>
+
+    <section class="box">
+      <h3>AI departments</h3>
+      <div class="acts wrap">
+        <% [['edit','Editor AI'],['fact','Fact Checker AI'],['seo','SEO AI']].forEach(d => { %><form method="post" action="/admin/articles/<%= a.id %>/ai/<%= d[0] %>"><%- hid %><button class="sm" data-busy="Working…" <%= aiOn && a.status !== 'published' ? '' : 'disabled' %>><%= d[1] %></button></form><% }) %>
+      </div>
+      <% if (canApprove) { %><form method="post" action="/admin/articles/<%= a.id %>/sensitive" style="margin-top:8px"><%- hid %><input type="hidden" name="on" value="<%= a.sensitive ? '0' : '1' %>"><button class="link"><%= a.sensitive ? 'Remove sensitive flag' : 'Mark as sensitive' %></button></form><% } %>
+    </section>
+
+    <% if (a.editor_notes) { %><section class="box"><h3>Editor AI notes</h3><div class="notes"><%- md(a.editor_notes) %></div></section><% } %>
+
+    <% if (fr) { %>
+    <section class="box">
+      <h3>Fact-check report</h3>
+      <% if (fr.summary) { %><p class="small"><%= fr.summary %></p><% } %>
+      <% if ((fr.risks || []).length) { %><ul class="risks"><% fr.risks.forEach(r => { %><li class="sev-<%= r.severity %>"><b><%= r.type %></b> (<%= r.severity %>): <%= r.detail %></li><% }) %></ul><% } %>
+      <ul class="claims"><% (fr.claims || []).forEach(c => { %><li class="cl-<%= c.status %>"><span><%= { likely_supported: '✓', needs_human_check: '?', unsupported: '✗' }[c.status] || '?' %></span><div><%= c.claim %><% if (c.note) { %><small class="mute"> · <%= c.note %></small><% } %></div></li><% }) %></ul>
+      <p class="mute small">The AI cannot browse the web. Check every “?” and “✗” yourself before confirming.</p>
+    </section>
+    <% } %>
+
+    <% if (a.social_posts) { %>
+    <section class="box"><h3>Social posts</h3>
+      <% Object.entries(a.social_posts).forEach(([k, v]) => { %><p class="small"><b><%= k %></b><br><%= v %></p><% }) %>
+    </section>
+    <% } %>
+
+    <section class="box"><h3>History</h3><ul class="log"><% (history || []).forEach(h => { %><li><span class="mute"><%= ago(h.at) %></span> <b><%= h.dept %></b> <%= h.message %></li><% }) %></ul>
+      <% if (user.role === 'admin') { %><form method="post" action="/admin/articles/<%= a.id %>/delete" data-confirm="Delete this story for good?"><%- hid %><button class="link danger">Delete story</button></form><% } %>
+    </section>
+  </div>
+  <% } %>
+</div>
+<%- include('bottom') %>

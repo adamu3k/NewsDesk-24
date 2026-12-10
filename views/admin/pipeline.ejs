@@ -1,0 +1,22 @@
+<%- include('top') %>
+<div class="ph"><div><h1>Story pipeline</h1><p class="mute">AI moves stories up to Human approval. Only an editor can publish.</p></div><a class="btn pri" href="/admin/articles/new">New story</a></div>
+<div class="safe"><b>Editorial safeguards.</b> Every story needs at least one source and an editor's confirmation that each claim was checked. Stories about politics, elections, crime, courts, deaths, disasters, health, religion or allegations against named people are marked sensitive: they need two sources and two different editors, and the author cannot approve their own.</div>
+<div class="board">
+<% STAGES.forEach(s => { const list = rows.filter(r => r.status === s); %>
+  <section class="col"><h3><%= STAGE_LABEL[s] %> <span class="mute"><%= list.length %></span></h3>
+  <% list.forEach(r => { %>
+    <div class="st">
+      <div class="chips"><span class="chip"><%= r.category_name || 'No section' %></span><% if (r.sensitive) { %><span class="chip sens">Sensitive</span><% } %><% if (r.ai_assisted) { %><span class="chip">AI</span><% } %></div>
+      <a href="/admin/articles/<%= r.id %>"><h4><%= r.title %></h4></a>
+      <small class="mute"><%= r.n_sources %> source<%= r.n_sources === 1 ? '' : 's' %><% if (s === 'review') { %> · <%= r.facts_verified_by ? 'facts checked' : 'facts not confirmed' %> · <%= r.n_approvals %>/<%= r.sensitive ? 2 : 1 %> approvals<% } %> · <%= ago(r.updated_at) %></small>
+      <div class="acts">
+        <% if (s !== 'review') { %><form method="post" action="/admin/articles/<%= r.id %>/run"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="sm" data-busy="Working…" <%= aiOn || s === 'draft' ? '' : 'disabled' %>>Run AI step</button></form><% } %>
+        <a class="btn sm" href="/admin/articles/<%= r.id %>"><%= s === 'review' ? 'Review' : 'Open' %></a>
+      </div>
+    </div>
+  <% }) %>
+  <% if (!list.length) { %><p class="mute small">Empty</p><% } %>
+  </section>
+<% }) %>
+</div>
+<%- include('bottom') %>

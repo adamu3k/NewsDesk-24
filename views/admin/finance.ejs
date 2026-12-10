@@ -1,0 +1,29 @@
+<%- include('top') %>
+<% const hid = `<input type="hidden" name="_csrf" value="${csrf}">`; const total = bySource.reduce((s, r) => s + Number(r.total), 0); const mx = Math.max(1, ...bySource.map(r => Number(r.total))); const mm = Math.max(1, ...months.map(r => Number(r.total))); %>
+<div class="ph"><div><h1>Finance</h1><p class="mute">Advertising income this month: <b><%= money(total, site.currency) %></b> of <%= money(site.monthly_revenue_target, site.currency) %> target.</p></div>
+  <form method="post" action="/admin/finance/brief"><%- hid %><button class="sm" data-busy="Finance AI thinking…" <%= aiOn ? '' : 'disabled' %>>Ask Finance AI for a brief</button></form></div>
+<% if (brief) { %><div class="box brief"><b>Finance AI · <%= ago(brief.at) %></b><p><%= brief.text %></p></div><% } %>
+<div class="two">
+  <div class="box"><h3>This month by source</h3>
+    <% bySource.forEach(r => { %><div class="hb"><span><%= r.source %></span><div><i style="width:<%= (Number(r.total) / mx * 100).toFixed(1) %>%"></i></div><span class="r"><%= money(r.total, site.currency) %></span></div><% }) %>
+    <% if (!bySource.length) { %><p class="mute">No income recorded this month.</p><% } %>
+    <h3 style="margin-top:18px">Last six months</h3>
+    <% months.forEach(r => { %><div class="hb"><span><%= r.m %></span><div><i style="width:<%= (Number(r.total) / mm * 100).toFixed(1) %>%"></i></div><span class="r"><%= money(r.total, site.currency) %></span></div><% }) %>
+  </div>
+  <form class="box form grid2" method="post" action="/admin/finance"><%- hid %>
+    <h3 class="full">Record income</h3>
+    <label>Source<select name="source"><option value="adsense">AdSense</option><option value="direct">Direct</option><option value="banner">Banner</option><option value="video">Video</option><option value="sponsored">Sponsored</option><option value="other">Other</option></select></label>
+    <label>Amount (<%= site.currency %>)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+    <label>Campaign (optional)<select name="campaign_id"><option value="">None</option><% camps.forEach(c => { %><option value="<%= c.id %>"><%= c.advertiser %> (<%= c.type %>)</option><% }) %></select></label>
+    <label>Date received<input name="received_on" type="date"></label>
+    <label class="full">Note<input name="note" maxlength="200" placeholder="Invoice number, period…"></label>
+    <button class="pri">Record</button>
+  </form>
+</div>
+<div class="box scroll" style="margin-top:16px"><h3>Recent entries</h3>
+  <table class="stack"><thead><tr><th>Date</th><th>Source</th><th>Campaign</th><th>Note</th><th class="r">Amount</th><th></th></tr></thead><tbody>
+  <% entries.forEach(e => { %><tr><td data-l="Date"><%= new Date(e.received_on).toLocaleDateString('en-GB') %></td><td data-l="Source"><%= e.source %></td><td data-l="Campaign"><%= e.advertiser || '–' %></td><td data-l="Note"><%= e.note || '' %></td><td data-l="Amount" class="r"><%= money(e.amount, site.currency) %></td>
+    <td class="r"><% if (user.role === 'admin') { %><form method="post" action="/admin/finance/<%= e.id %>/delete" data-confirm="Delete this entry?"><%- hid %><button class="link danger">Delete</button></form><% } %></td></tr><% }) %>
+  <% if (!entries.length) { %><tr><td colspan="6" class="mute">Nothing recorded yet.</td></tr><% } %></tbody></table>
+</div>
+<%- include('bottom') %>

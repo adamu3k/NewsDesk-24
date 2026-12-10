@@ -1,0 +1,35 @@
+<%- include('partials/header') %>
+<% if (breaking.length) { %>
+<div class="ticker"><div class="wrap"><b><%= breaking.some(b => b.breaking) ? 'BREAKING' : 'LATEST' %></b><div class="tk"><span><% breaking.forEach((b, i) => { %><a href="/article/<%= b.slug %>"><%= b.title %></a><%= i < breaking.length - 1 ? '   •   ' : '' %><% }) %></span></div></div></div>
+<% } %>
+<main class="wrap">
+<% if (!lead) { %>
+  <section class="empty"><h2>No stories published yet</h2><p>Approved stories from the newsroom will appear here. Editors can sign in at <a href="/admin">/admin</a>.</p></section>
+<% } else { %>
+  <section class="front">
+    <article class="lead">
+      <a href="/article/<%= lead.slug %>">
+        <div class="art"><% if (lead.image_url) { %><img src="<%= lead.image_url %>" alt=""><% } else { %><div class="ph ph-<%= lead.category_slug %>"><span><%= lead.category_name %></span></div><% } %></div>
+        <span class="kick"><%= lead.category_name %></span>
+        <h2><%= lead.title %></h2>
+      </a>
+      <p class="dek"><%= lead.dek %></p>
+      <div class="by"><%= ago(lead.published_at) %><% if (lead.ai_assisted) { %><span class="ai">AI-assisted · editor approved</span><% } %></div>
+    </article>
+    <aside class="rail">
+      <h3>Most read</h3>
+      <ol><% mostRead.forEach(a => { %><li><a href="/article/<%= a.slug %>"><h4><%= a.title %></h4><span class="by"><%= a.category_name %> · <%= ago(a.published_at) %></span></a></li><% }) %></ol>
+      <%- include('partials/ad', { c: adSide, slot: site.adsense_slot_home, size: 'box' }) %>
+    </aside>
+  </section>
+<% } %>
+<%- include('partials/ad', { c: adTop, slot: site.adsense_slot_home, size: 'wide' }) %>
+<% cats.forEach(c => { const list = (bySection[c.slug] || []).slice(0, 4); if (!list.length) return; %>
+  <section class="sect">
+    <div class="sh"><h3><%= c.heading %></h3><a href="/section/<%= c.slug %>">More <%= c.name %> →</a></div>
+    <div class="grid"><% list.forEach(a => { %><%- include('partials/card', { a }) %><% }) %></div>
+  </section>
+  <% if (c.slug === 'business') { %><%- include('partials/ad', { c: videoAd, slot: null, size: 'wide' }) %><% } %>
+<% }) %>
+</main>
+<%- include('partials/footer') %>

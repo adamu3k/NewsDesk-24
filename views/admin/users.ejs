@@ -1,0 +1,19 @@
+<%- include('top') %>
+<% const hid = `<input type="hidden" name="_csrf" value="${csrf}">`; %>
+<div class="ph"><div><h1>Users</h1><p class="mute">Writers create and edit stories. Editors also confirm facts, approve and publish. Admins manage users, settings and money.</p></div></div>
+<div class="box scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>New password</th><th></th></tr></thead><tbody>
+<% users.forEach(u => { const f = 'u' + u.id; %><tr>
+  <td data-l="Name"><b><%= u.name %></b></td><td data-l="Email"><%= u.email %></td>
+  <td data-l="Role"><select name="role" form="<%= f %>"><% ['writer','editor','admin'].forEach(r => { %><option <%= u.role === r ? 'selected' : '' %>><%= r %></option><% }) %></select></td>
+  <td data-l="Active"><input type="checkbox" name="active" form="<%= f %>" <%= u.active ? 'checked' : '' %> aria-label="Active"></td>
+  <td data-l="New password"><input type="password" name="password" form="<%= f %>" placeholder="Leave blank to keep" autocomplete="new-password"></td>
+  <td class="r"><form id="<%= f %>" method="post" action="/admin/users/<%= u.id %>"><%- hid %><button class="sm">Save</button></form></td></tr><% }) %>
+</tbody></table></div>
+<form class="box form grid3" method="post" action="/admin/users" style="margin-top:16px"><%- hid %>
+  <h3 class="full">Add a user</h3>
+  <label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label>
+  <label>Role<select name="role"><option>writer</option><option>editor</option><option>admin</option></select></label>
+  <label>Password (10+ characters)<input name="password" type="password" minlength="10" required autocomplete="new-password"></label>
+  <button class="pri">Add user</button>
+</form>
+<%- include('bottom') %>

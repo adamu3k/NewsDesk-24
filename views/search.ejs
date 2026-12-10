@@ -1,0 +1,8 @@
+<%- include('partials/header') %>
+<main class="wrap">
+  <div class="pagehead"><h1><%= term ? 'Results for “' + term + '”' : 'Search' %></h1></div>
+  <form action="/search" class="bigsearch"><input name="q" type="search" value="<%= term %>" placeholder="Search stories" aria-label="Search stories"><button>Search</button></form>
+  <% if (term && !list.length) { %><p class="mute">No stories match. Try another word.</p><% } %>
+  <div class="grid g3"><% list.forEach(a => { %><%- include('partials/card', { a }) %><% }) %></div>
+</main>
+<%- include('partials/footer') %>

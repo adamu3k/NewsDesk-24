@@ -1,0 +1,18 @@
+<%- include('top') %>
+<div class="ph"><h1>All stories</h1><a class="btn pri" href="/admin/articles/new">New story</a></div>
+<form class="filters" method="get">
+  <select name="status" aria-label="Status"><option value="">Any status</option><% Object.keys(STAGE_LABEL).forEach(k => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= STAGE_LABEL[k] %></option><% }) %></select>
+  <input name="q" value="<%= term %>" placeholder="Search headlines" aria-label="Search headlines"><button>Filter</button>
+</form>
+<div class="box scroll"><table class="stack">
+  <thead><tr><th>Headline</th><th>Section</th><th>Status</th><th class="r">Views</th><th>Updated</th></tr></thead>
+  <tbody><% rows.forEach(r => { %><tr>
+    <td data-l="Headline"><a href="/admin/articles/<%= r.id %>"><b><%= r.title %></b></a><% if (r.sensitive) { %> <span class="chip sens">Sensitive</span><% } %></td>
+    <td data-l="Section"><%= r.category_name || '–' %></td>
+    <td data-l="Status"><span class="status s-<%= r.status %>"><%= STAGE_LABEL[r.status] %></span></td>
+    <td data-l="Views" class="r"><%= num(r.views) %></td>
+    <td data-l="Updated"><%= ago(r.updated_at) %></td>
+  </tr><% }) %>
+  <% if (!rows.length) { %><tr><td colspan="5" class="mute">No stories match.</td></tr><% } %></tbody>
+</table></div>
+<%- include('bottom') %>
