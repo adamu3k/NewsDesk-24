@@ -1,6 +1,6 @@
 # NewsDesk 24
 
-A news website with its own AI control centre. AI departments find, draft, edit, fact-check and optimise stories. **A human editor approves every story before it goes live.**
+A news website with its own AI control centre. AI departments find, draft, edit, fact-check and optimise stories. **Sensitive stories always need a human editor; everyday stories can optionally be published by AI after automated fact-checking.**
 
 - **Public site:** front page with breaking ticker, Ghana, Africa, World, Politics, Business, Sports, Entertainment, Technology and Videos. Also search, article pages with sources and an AI disclosure, Google News sitemap, RSS, robots.txt and ads.txt.
 - **AI control centre** at `/admin`: dashboard of all nine AI departments, story pipeline, story editor, news sources (RSS), advertising, finance, analytics, users and settings.
@@ -38,7 +38,7 @@ Without Coolify: `cp .env.example .env`, fill it in, then `docker compose up -d`
 
 | Rule | What it does |
 |---|---|
-| No AI publishing | AI departments and auto-run stop every story at Human approval. Only editors and admins can publish. |
+| AI publishing (optional) | Off by default. With **Let AI approve and publish** on in Settings, the Chief AI publishes a story on its own only when it is not sensitive, has a source and a section, carries no `[NEEDS CONFIRMATION]`, and the Fact Checker found no unsupported claim or high risk. Everything else waits for an editor. AI-published stories are labelled on the site and listed on the dashboard until an editor marks them reviewed. |
 | Sources | Every story needs at least 1 source link. A story cannot leave fact check without it. |
 | Claim check | An editor must read the fact-check report and press **I have checked every claim**. The AI cannot browse the web, so it lists claims for a human to verify. |
 | Sensitive stories | Politics, elections, courts, crime, deaths, disasters, health, religion and allegations are flagged automatically, or by hand. They need **2 sources** and **2 different editors**, and the author cannot approve their own. |

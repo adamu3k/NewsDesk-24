@@ -14,7 +14,7 @@
         <h2><%= lead.title %></h2>
       </a>
       <p class="dek"><%= lead.dek %></p>
-      <div class="by"><%= ago(lead.published_at) %><% if (lead.ai_assisted) { %><span class="ai">AI-assisted · editor approved</span><% } %></div>
+      <div class="by"><%= ago(lead.published_at) %><% if (lead.ai_published) { %><span class="ai">AI-published</span><% } else if (lead.ai_assisted) { %><span class="ai">AI-assisted · editor approved</span><% } %></div>
     </article>
     <aside class="rail">
       <h3>Most read</h3>

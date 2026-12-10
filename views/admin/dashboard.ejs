@@ -1,12 +1,13 @@
 <%- include('top') %>
 <div class="ph">
-  <div><h1>Control centre</h1><p class="mute"><%= counts.review || 0 %> stor<%= (counts.review || 0) === 1 ? 'y waits' : 'ies wait' %> for your approval<%= sens ? ', ' + sens + ' sensitive' : '' %>.</p></div>
+  <div><h1>Control centre</h1><p class="mute"><%= site.ai_autopublish === 'on' ? 'AI publishes everyday stories. ' : '' %><%= counts.review || 0 %> stor<%= (counts.review || 0) === 1 ? 'y waits' : 'ies wait' %> for your approval<%= sens ? ', ' + sens + ' sensitive' : '' %>.</p></div>
   <form method="post" action="/admin/autorun"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="pri" data-busy="Starting…" <%= running || !aiOn ? 'disabled' : '' %>><%= running ? 'News cycle running…' : 'Run news cycle now' %></button></form>
 </div>
 <div class="kpis">
   <div class="box kpi"><span>Page views today</span><b><%= num(viewsToday) %></b><small class="<%= viewsToday >= viewsYday ? 'up' : 'dn' %>"><%= viewsYday ? (viewsToday >= viewsYday ? '+' : '') + Math.round((viewsToday / viewsYday - 1) * 100) + '% vs same time yesterday' : 'No data for yesterday yet' %></small></div>
   <div class="box kpi"><span>Published today</span><b><%= pubToday %></b><small><%= counts.published || 0 %> live in total</small></div>
   <a class="box kpi" href="/admin/pipeline"><span>Awaiting human approval</span><b><%= counts.review || 0 %></b><small class="<%= sens ? 'dn' : '' %>"><%= sens %> sensitive</small></a>
+  <% if (site.ai_autopublish === 'on' || aiUnreviewed) { %><a class="box kpi" href="/admin/articles?ai=unreviewed"><span>Published by AI, not yet reviewed</span><b><%= aiUnreviewed %></b><small>Read them and mark reviewed</small></a><% } %>
   <div class="box kpi"><span>Ad income this month</span><b><%= money(revMonth, site.currency) %></b><small class="<%= Number(revMonth) >= Number(site.monthly_revenue_target) ? 'up' : 'dn' %>">Target <%= money(site.monthly_revenue_target, site.currency) %></small></div>
 </div>
 <h2 class="h2">AI departments</h2>

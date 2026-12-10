@@ -13,6 +13,7 @@
   <% if (a.status === 'review') { %>
     <h3>Human approval</h3>
     <p>Approvals: <b><%= approvals.length %> of <%= needAppr %></b><%= approvals.length ? ' (' + approvals.map(x => x.name).join(', ') + ')' : '' %>. Sources: <b><%= sources.length %> of <%= needSrc %></b>.</p>
+    <% if (site.ai_autopublish === 'on' && aiBlock.length) { %><p class="small mute">AI left this for a person because: <%= aiBlock.join(', ') %>.</p><% } %>
     <% if (blockers.length) { %><ul class="blockers"><% blockers.forEach(b => { %><li><%= b %></li><% }) %></ul><% } %>
     <div class="acts">
       <% if (canApprove && !a.facts_verified_by) { %><form method="post" action="/admin/articles/<%= a.id %>/verify"><%- hid %><button class="sm">I have checked every claim</button></form><% } %>
@@ -22,7 +23,12 @@
     </div>
   <% } else if (a.status === 'published') { %>
     <h3>Published <%= ago(a.published_at) %></h3>
+    <% if (a.ai_published) { %>
+      <p class="mute"><%= num(a.views) %> views. Published by the Chief AI after fact-checking.<%= reviewer ? ' Reviewed by ' + reviewer.name + '.' : '' %></p>
+      <% if (!reviewer && canApprove) { %><div class="acts"><form method="post" action="/admin/articles/<%= a.id %>/reviewed"><%- hid %><button class="pri sm">I've read it: mark reviewed</button></form></div><% } %>
+    <% } else { %>
     <p class="mute"><%= num(a.views) %> views. Approved by <%= approvals.map(x => x.name).join(', ') || 'an editor' %>.</p>
+    <% } %>
     <div class="acts"><% if (canApprove) { %><form method="post" action="/admin/articles/<%= a.id %>/unpublish" data-confirm="Take this story off the website?"><%- hid %><button class="sm">Unpublish</button></form><% } %>
       <form method="post" action="/admin/articles/<%= a.id %>/ai/social"><%- hid %><button class="sm" data-busy="Writing posts…" <%= aiOn ? '' : 'disabled' %>>Write social posts</button></form></div>
   <% } else if (a.status === 'rejected') { %>

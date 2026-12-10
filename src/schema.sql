@@ -71,6 +71,9 @@ CREATE TABLE IF NOT EXISTS articles (
 CREATE INDEX IF NOT EXISTS articles_status_idx ON articles(status, published_at DESC);
 CREATE INDEX IF NOT EXISTS articles_cat_idx ON articles(category_id, published_at DESC);
 
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS ai_published BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS reviewed_by INT REFERENCES users(id) ON DELETE SET NULL;
+
 CREATE TABLE IF NOT EXISTS sources (
   id SERIAL PRIMARY KEY,
   article_id INT NOT NULL REFERENCES articles(id) ON DELETE CASCADE,

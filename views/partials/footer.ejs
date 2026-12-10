@@ -1,7 +1,7 @@
 <footer class="site"><div class="wrap">
   <div><h4><%= site.site_name %></h4><p><%= site.tagline %></p></div>
   <div><b>Sections</b><br><% cats.forEach((c, i) => { %><a href="/section/<%= c.slug %>"><%= c.name %></a><%= i < cats.length - 1 ? ' · ' : '' %><% }) %></div>
-  <div><b>Editorial standards</b><br>Stories marked AI-assisted were drafted with AI tools, then checked and approved by our editors before publication.<% if (site.contact_email) { %> Corrections: <a href="mailto:<%= site.contact_email %>"><%= site.contact_email %></a><% } %></div>
+  <div><b>Editorial standards</b><br>Stories marked AI-assisted were drafted with AI tools and approved by our editors. Stories marked AI-published were published by our AI newsroom after automated fact-checking and are reviewed by editors afterwards. Sensitive stories are always approved by a person.<% if (site.contact_email) { %> Corrections: <a href="mailto:<%= site.contact_email %>"><%= site.contact_email %></a><% } %></div>
   <div><b>Advertise with us</b><br>Banners, video and sponsored stories.<% if (site.contact_email) { %><br><%= site.contact_email %><% } %><br><a href="/rss.xml">RSS feed</a></div>
 </div><div class="wrap copy">© <%= new Date().getFullYear() %> <%= site.site_name %></div></footer>
 </body>

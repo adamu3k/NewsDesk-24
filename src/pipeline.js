@@ -100,7 +100,35 @@ async function runStage(id, actor = 'Chief AI Administrator') {
     throw new Error('No AI step for this stage.');
   }
   await advance(id, actor);
+  const after = await getArticle(id);
+  if (after.status === 'review') await tryAiPublish(after);
   return null;
+}
+
+// Why the Chief AI may NOT publish a story on its own. Empty list = it may.
+async function aiPublishBlockers(a, sources) {
+  sources = sources || await getSources(a.id);
+  const fr = a.fact_report || {};
+  const out = [];
+  if (a.sensitive) out.push('sensitive story (' + (a.sensitive_reason || 'flagged') + ')');
+  if (!a.fact_report) out.push('no fact-check report');
+  if (sources.length < 1) out.push('no source');
+  if ((fr.risks || []).some(r => r.severity === 'high')) out.push('high-risk issue flagged');
+  if ((fr.claims || []).some(c => c.status === 'unsupported')) out.push('unsupported claim');
+  if (/\[NEEDS CONFIRMATION\]/i.test(a.body)) out.push('[NEEDS CONFIRMATION] left in the text');
+  if (a.sponsored_label) out.push('sponsored content');
+  if (!a.category_id) out.push('no section');
+  return out;
+}
+
+async function tryAiPublish(a) {
+  const s = await settings();
+  if (s.ai_autopublish !== 'on') return false;
+  const b = await aiPublishBlockers(a);
+  if (b.length) { await log('Chief AI Administrator', `Left "${a.title}" for a human: ` + b.join(', '), a.id); return false; }
+  await q('UPDATE articles SET ai_published=true WHERE id=$1', [a.id]);
+  await publish(a.id, { name: 'Chief AI Administrator' });
+  return true;
 }
 
 async function approve(id, user) {
@@ -148,6 +176,9 @@ async function createArticle({ title, dek = '', body = '', category_id = null, a
   const slug = await uniqueSlug(title);
   const r = await one(`INSERT INTO articles (slug, title, dek, body, category_id, author_id, ai_assisted, tags, status)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [slug, title, dek, body, category_id, author_id, ai_assisted, tags, status]);
+  // Flag sensitive topics from the very first text, so a later rewrite can't hide them.
+  const reason = detectSensitive(await getArticle(r.id));
+  if (reason) await q('UPDATE articles SET sensitive=true, sensitive_reason=$2 WHERE id=$1', [r.id, reason]);
   return r.id;
 }
 
@@ -165,4 +196,4 @@ async function draftFromFeedItem(itemId, actor = 'News AI') {
   return id;
 }
 
-module.exports = { STAGES, STAGE_LABEL, NEXT, slugify, uniqueSlug, getArticle, getSources, getApprovals, detectSensitive, requiredSources, requiredApprovals, blockers, advance, runStage, approve, publish, createArticle, draftFromFeedItem, setStatus };
+module.exports = { aiPublishBlockers, tryAiPublish, STAGES, STAGE_LABEL, NEXT, slugify, uniqueSlug, getArticle, getSources, getApprovals, detectSensitive, requiredSources, requiredApprovals, blockers, advance, runStage, approve, publish, createArticle, draftFromFeedItem, setStatus };

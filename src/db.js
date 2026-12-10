@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS = {
   adsense_slot_article: '',
   auto_pipeline: 'false',
   auto_draft_limit: '3',
+  ai_autopublish: 'off',
   n8n_publish_webhook: process.env.N8N_PUBLISH_WEBHOOK || '',
   monthly_revenue_target: '40000',
   currency: process.env.CURRENCY || 'GH₵',

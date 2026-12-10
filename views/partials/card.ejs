@@ -5,5 +5,5 @@
     <h4><%= a.title %></h4>
   </a>
   <% if (typeof showDek === 'undefined' || showDek) { %><p><%= a.dek %></p><% } %>
-  <div class="by"><%= ago(a.published_at) %><% if (a.ai_assisted) { %><span class="ai">AI-assisted · editor approved</span><% } %></div>
+  <div class="by"><%= ago(a.published_at) %><% if (a.ai_published) { %><span class="ai">AI-published</span><% } else if (a.ai_assisted) { %><span class="ai">AI-assisted · editor approved</span><% } %></div>
 </article>

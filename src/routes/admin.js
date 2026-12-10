@@ -75,6 +75,7 @@ router.get('/', h(async (req, res) => {
   const viewsYday = (await one(`SELECT COALESCE(sum(count),0)::int n FROM views_hourly WHERE hour >= date_trunc('day', now()) - interval '1 day' AND hour < now() - interval '1 day'`)).n;
   const pubToday = (await one(`SELECT count(*)::int n FROM articles WHERE status='published' AND published_at >= date_trunc('day', now())`)).n;
   const sens = (await one(`SELECT count(*)::int n FROM articles WHERE status='review' AND sensitive`)).n;
+  const aiUnreviewed = (await one(`SELECT count(*)::int n FROM articles WHERE status='published' AND ai_published AND reviewed_by IS NULL`)).n;
   const revMonth = (await one(`SELECT COALESCE(sum(amount),0) n FROM revenue WHERE received_on >= date_trunc('month', CURRENT_DATE)`)).n;
   const hourly = await many(`SELECT extract(hour from hour AT TIME ZONE 'Africa/Accra')::int h, count FROM views_hourly WHERE hour >= date_trunc('day', now())`);
   const hours = Array(24).fill(0); hourly.forEach(r => { hours[r.h] = r.count; });
@@ -89,7 +90,7 @@ router.get('/', h(async (req, res) => {
     'Finance AI': req.app.locals.money(revMonth, s.currency) + ' this month', 'Analytics AI': req.app.locals.num(viewsToday) + ' views today',
   };
   const activity = await many('SELECT * FROM activity ORDER BY at DESC LIMIT 40');
-  res.render('admin/dashboard', { title: 'Control centre', counts, viewsToday, viewsYday, pubToday, sens, revMonth, hours, DEPTS, last, work, activity, running: automation.isRunning() });
+  res.render('admin/dashboard', { title: 'Control centre', aiUnreviewed, counts, viewsToday, viewsYday, pubToday, sens, revMonth, hours, DEPTS, last, work, activity, running: automation.isRunning() });
 }));
 
 router.post('/autorun', requireRole('admin', 'editor'), act(async (req) => {
@@ -110,10 +111,12 @@ router.get('/pipeline', h(async (req, res) => {
 router.get('/articles', h(async (req, res) => {
   const status = String(req.query.status || '');
   const term = String(req.query.q || '').trim();
-  const rows = await many(`SELECT a.id, a.title, a.slug, a.status, a.sensitive, a.views, a.published_at, a.updated_at, c.name AS category_name
+  const aiOnly = req.query.ai === 'unreviewed';
+  const rows = await many(`SELECT a.id, a.title, a.slug, a.status, a.sensitive, a.views, a.published_at, a.updated_at, a.ai_published, a.reviewed_by, c.name AS category_name
     FROM articles a LEFT JOIN categories c ON c.id=a.category_id
-    WHERE ($1='' OR a.status=$1) AND ($2='' OR a.title ILIKE '%'||$2||'%') ORDER BY a.updated_at DESC LIMIT 200`, [status, term]);
-  res.render('admin/articles', { title: 'All stories', rows, status, term });
+    WHERE ($1='' OR a.status=$1) AND ($2='' OR a.title ILIKE '%'||$2||'%') AND (NOT $3 OR (a.ai_published AND a.reviewed_by IS NULL AND a.status='published'))
+    ORDER BY a.updated_at DESC LIMIT 200`, [status, term, aiOnly]);
+  res.render('admin/articles', { title: aiOnly ? 'Published by AI, awaiting review' : 'All stories', rows, status, term, aiOnly });
 }));
 
 router.get('/articles/new', (req, res) => res.render('admin/edit', { title: 'New story', a: { id: 0, title: '', dek: '', body: '', status: 'draft', tags: [] }, sources: [], approvals: [], blockers: [] }));
@@ -150,7 +153,9 @@ router.get('/articles/:id', h(async (req, res, next) => {
   const blockers = a.status === 'review' ? await pipeline.blockers(a, sources) : [];
   const verifier = a.facts_verified_by ? await one('SELECT name FROM users WHERE id=$1', [a.facts_verified_by]) : null;
   const history = await many('SELECT * FROM activity WHERE article_id=$1 ORDER BY at DESC LIMIT 30', [a.id]);
-  res.render('admin/edit', { title: a.title, a, sources, approvals, blockers, verifier, history, needSrc: pipeline.requiredSources(a), needAppr: pipeline.requiredApprovals(a) });
+  const reviewer = a.reviewed_by ? await one('SELECT name FROM users WHERE id=$1', [a.reviewed_by]) : null;
+  const aiBlock = a.status === 'review' ? await pipeline.aiPublishBlockers(a, sources) : [];
+  res.render('admin/edit', { title: a.title, a, sources, approvals, blockers, verifier, history, reviewer, aiBlock, needSrc: pipeline.requiredSources(a), needAppr: pipeline.requiredApprovals(a) });
 }));
 
 router.post('/articles/:id', upload.single('image'), act(async (req) => {
@@ -206,6 +211,12 @@ router.post('/articles/:id/unpublish', requireRole('admin', 'editor'), act(async
   await q('DELETE FROM approvals WHERE article_id=$1', [id]);
   await log(req.session.user.name, 'Unpublished the story', id);
   return 'Unpublished. The story is back at Human approval.';
+}));
+router.post('/articles/:id/reviewed', requireRole('admin', 'editor'), act(async (req) => {
+  const id = int(req.params.id);
+  await q('UPDATE articles SET reviewed_by=$2 WHERE id=$1', [id, req.session.user.id]);
+  await log(req.session.user.name, 'Reviewed a story the AI published', id);
+  return 'Marked as reviewed.';
 }));
 router.post('/articles/:id/reject', requireRole('admin', 'editor'), act(async (req) => {
   await pipeline.setStatus(int(req.params.id), 'rejected', req.session.user.name, 'Rejected the story');
@@ -369,7 +380,8 @@ router.post('/settings', requireRole('admin'), act(async (req) => {
   if (b.ga_id && !/^G-[A-Z0-9]{6,12}$/.test(b.ga_id.trim())) throw new Error('Google Analytics ID should look like G-XXXXXXXXXX. Other settings were saved.');
   if (b.n8n_publish_webhook && !/^https?:\/\//.test(b.n8n_publish_webhook.trim())) throw new Error('The n8n webhook must be a full URL.');
   await setSetting('auto_pipeline', b.auto_pipeline === 'on' ? 'true' : 'false');
-  await log(req.session.user.name, 'Updated settings' + (b.auto_pipeline === 'on' ? ' (Chief AI auto-run on)' : ''));
+  await setSetting('ai_autopublish', b.ai_autopublish === 'on' ? 'on' : 'off');
+  await log(req.session.user.name, 'Updated settings' + (b.auto_pipeline === 'on' ? ' (Chief AI auto-run on)' : '') + (b.ai_autopublish === 'on' ? ' (AI may publish non-sensitive stories)' : ''));
   return 'Settings saved.';
 }));
 

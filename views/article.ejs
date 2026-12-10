@@ -24,7 +24,7 @@
       <%- include('partials/ad', { c: adIn, slot: site.adsense_slot_article, size: 'wide' }) %>
       <% if (a.ai_assisted || sources.length) { %>
       <div class="trust">
-        <% if (a.ai_assisted) { %><p><b>How this story was made.</b> Drafted with the help of AI tools, then edited, fact-checked and approved by <%= approvers.map(x => x.name).join(' and ') || 'our editors' %>.</p><% } %>
+        <% if (a.ai_published) { %><p><b>How this story was made.</b> Written and published by our AI newsroom after automated fact-checking. Our editors review AI-published stories and correct them where needed.</p><% } else if (a.ai_assisted) { %><p><b>How this story was made.</b> Drafted with the help of AI tools, then edited, fact-checked and approved by <%= approvers.map(x => x.name).join(' and ') || 'our editors' %>.</p><% } %>
         <% if (sources.length) { %><p><b>Sources</b></p><ul><% sources.forEach(s => { %><li><a href="<%= s.url %>" rel="nofollow noopener" target="_blank"><%= s.title || s.url %></a></li><% }) %></ul><% } %>
         <% if (site.contact_email) { %><p>Spotted an error? Email <a href="mailto:<%= site.contact_email %>"><%= site.contact_email %></a>.</p><% } %>
       </div>
