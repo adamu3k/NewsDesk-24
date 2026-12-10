@@ -15,7 +15,7 @@
   <label class="check full"><input type="checkbox" name="auto_pipeline" <%= site.auto_pipeline === 'true' ? 'checked' : '' %>> Run news cycles automatically (every <%= process.env.AUTO_RUN_MINUTES || 30 %> minutes): fetch feeds, draft, edit, fact-check and optimise. Stories always stop at Human approval.</label>
   <label class="check full"><input type="checkbox" name="ai_autopublish" <%= site.ai_autopublish === 'on' ? 'checked' : '' %>> Let AI approve and publish everyday stories by itself. It only publishes when the story is not sensitive, has a source and a section, and the Fact Checker found no unsupported claim or high risk. Sensitive stories (politics, crime, courts, deaths, health) always wait for an editor.</label>
   <label>New drafts per cycle<input name="auto_draft_limit" type="number" min="0" max="20" value="<%= site.auto_draft_limit %>"></label>
-  <p class="mute small">AI model: <code><%= model %></code> (set <code>OPENAI_MODEL</code> to change). Each cycle costs a few OpenAI requests per story.</p>
+  <p class="mute small">AI: <b><%= aiStatus.ok ? aiStatus.label : 'offline' %></b>. Model <code><%= model %></code>. Change it with <code>OLLAMA_MODEL</code> (self-hosted) or <code>AI_PROVIDER=openai</code> + <code>OPENAI_API_KEY</code>, then redeploy.</p>
 
   <h3 class="full">Distribution and money</h3>
   <label class="full">n8n webhook for published stories (Social Media AI sends each published story here)<input name="n8n_publish_webhook" value="<%= site.n8n_publish_webhook %>" placeholder="https://adamun8n.online/webhook/…"></label>

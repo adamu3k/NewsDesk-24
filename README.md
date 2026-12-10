@@ -5,7 +5,7 @@ A news website with its own AI control centre. AI departments find, draft, edit,
 - **Public site:** front page with breaking ticker, Ghana, Africa, World, Politics, Business, Sports, Entertainment, Technology and Videos. Also search, article pages with sources and an AI disclosure, Google News sitemap, RSS, robots.txt and ads.txt.
 - **AI control centre** at `/admin`: dashboard of all nine AI departments, story pipeline, story editor, news sources (RSS), advertising, finance, analytics, users and settings.
 - **Advertising:** Google AdSense, direct campaigns, banners, video ads and sponsored stories, with impression and click tracking.
-- **Stack:** Node.js 22 (Express + EJS), PostgreSQL 16, OpenAI, Docker.
+- **Stack:** Node.js 22 (Express + EJS), PostgreSQL 16, Ollama (self-hosted AI, or OpenAI if you prefer), Docker. Fonts are served from the app itself.
 
 ## Deploy on Coolify
 
@@ -15,7 +15,7 @@ A news website with its own AI control centre. AI departments find, draft, edit,
    - `PUBLIC_URL` – your domain, e.g. `https://news.example.com`
    - `SESSION_SECRET` and `POSTGRES_PASSWORD` – run `openssl rand -hex 32` for each
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (10+ characters) – your first login
-   - `OPENAI_API_KEY` – turns on the AI departments
+   - Nothing for AI: Ollama runs in the stack and downloads `qwen2.5:3b` on first start (about 2 GB). Set `OLLAMA_MODEL=qwen2.5:7b` on a 16 GB server for better writing, or `AI_PROVIDER=openai` with `OPENAI_API_KEY` to use OpenAI
    - `N8N_API_KEY` – any random string of 16+ characters, if you will connect n8n
 4. Set the domain on the **app** service, port **3000**. Deploy.
 5. Open `https://your-domain/admin`, sign in, and change your password under your name in the sidebar.
@@ -66,7 +66,7 @@ Without Coolify: `cp .env.example .env`, fill it in, then `docker compose up -d`
 | Finance AI | Records income and writes a monthly brief on request |
 | Analytics AI | Counts page views per hour, top stories and sections |
 
-The default model is `gpt-4o-mini`. Each story costs about 4 to 5 requests from draft to publish. Change `OPENAI_MODEL` to use a stronger model.
+By default the AI runs on your own server with Ollama, so there is no API bill. Each story needs 4 to 5 AI calls from draft to publish; on a CPU-only server each call takes roughly 30 seconds to 3 minutes with `qwen2.5:3b`. Small local models write less well than OpenAI, so keep an eye on AI-published stories. Switch with `AI_PROVIDER=openai` + `OPENAI_API_KEY`.
 
 ## n8n integration
 

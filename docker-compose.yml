@@ -1,4 +1,4 @@
-# NewsDesk 24: app + Postgres. Works as-is in Coolify ("Docker Compose" build pack) or with `docker compose up -d`.
+# NewsDesk 24: app + Postgres + self-hosted AI (Ollama). Works as-is in Coolify ("Docker Compose" build pack) or with `docker compose up -d`.
 services:
   app:
     build: .
@@ -6,6 +6,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      ollama:
+        condition: service_started
     environment:
       DATABASE_URL: postgres://newsdesk:${POSTGRES_PASSWORD}@db:5432/newsdesk
       SESSION_SECRET: ${SESSION_SECRET}
@@ -16,6 +18,10 @@ services:
       SITE_NAME: ${SITE_NAME:-NewsDesk 24}
       SITE_TAGLINE: ${SITE_TAGLINE:-Your trusted source for news, 24/7}
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-600}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       N8N_API_KEY: ${N8N_API_KEY:-}
@@ -28,6 +34,14 @@ services:
       - uploads:/data/uploads
     expose:
       - "3000"
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m
+      OLLAMA_NUM_PARALLEL: 1
+    volumes:
+      - ollama:/root/.ollama
   db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -45,3 +59,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  ollama:

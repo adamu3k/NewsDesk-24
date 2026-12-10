@@ -40,7 +40,7 @@ async function autoRun({ force = false } = {}) {
   if (running) return 'Already running';
   const s = await settings(true);
   if (!force && s.auto_pipeline !== 'true') return 'Auto-run is off';
-  if (!ai.isConfigured()) { await log('Chief AI Administrator', 'Auto-run skipped: OPENAI_API_KEY is not set'); return 'AI offline'; }
+  const st = await ai.status(); if (!st.ok) { await log('Chief AI Administrator', 'Auto-run skipped: ' + st.msg); return 'AI offline'; }
   running = true;
   try {
     await log('Chief AI Administrator', 'Started a news cycle');

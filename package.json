@@ -8,8 +8,12 @@
     "start": "node src/server.js",
     "create-admin": "node src/create-admin.js"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/newsreader": "^5.3.1",
     "bcryptjs": "^2.4.3",
     "compression": "^1.7.4",
     "connect-pg-simple": "^10.0.0",

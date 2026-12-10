@@ -1,3 +1,9 @@
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(/fonts/inter/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(/fonts/inter/inter-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(/fonts/inter/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(/fonts/inter/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Newsreader;font-weight:600;font-display:swap;src:url(/fonts/newsreader/newsreader-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Newsreader;font-weight:700;font-display:swap;src:url(/fonts/newsreader/newsreader-latin-700-normal.woff2) format('woff2')}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111214);--paper:light-dark(#f5f4f1,#1a1b1e);--ink:light-dark(#121212,#eeede9);--mute:light-dark(#5d5d5a,#a3a29d);--rule:light-dark(#dedcd6,#2f3034);--red:light-dark(#c4122f,#ff4d63);--gold:light-dark(#9a6b00,#e3b343)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}

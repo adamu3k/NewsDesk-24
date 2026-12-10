@@ -1,8 +1,47 @@
 // AI departments. Each one is a focused prompt sent to OpenAI that returns JSON.
 // No AI department can publish: publishing always needs a human editor (see pipeline.js).
 
-const MODEL = () => process.env.OPENAI_MODEL || 'gpt-4o-mini';
-const isConfigured = () => !!process.env.OPENAI_API_KEY;
+// Provider: 'ollama' (self-hosted, default in docker-compose) or 'openai'.
+const PROVIDER = () => (process.env.AI_PROVIDER || (process.env.OPENAI_API_KEY ? 'openai' : 'ollama')).toLowerCase();
+const OLLAMA_URL = () => (process.env.OLLAMA_URL || 'http://ollama:11434').replace(/\/$/, '');
+const MODEL = () => PROVIDER() === 'ollama' ? (process.env.OLLAMA_MODEL || 'qwen2.5:3b') : (process.env.OPENAI_MODEL || 'gpt-4o-mini');
+const BASE = () => PROVIDER() === 'ollama' ? OLLAMA_URL() + '/v1' : (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1');
+const isConfigured = () => PROVIDER() === 'ollama' ? true : !!process.env.OPENAI_API_KEY;
+const TIMEOUT_MS = () => (parseInt(process.env.AI_TIMEOUT_SECONDS, 10) || (PROVIDER() === 'ollama' ? 600 : 90)) * 1000;
+
+// Live status for the dashboard banner. Cached for 30 seconds.
+let statusCache = null, statusAt = 0, pulling = false;
+async function status() {
+  if (statusCache && Date.now() - statusAt < 30000) return statusCache;
+  let s;
+  if (PROVIDER() === 'openai') {
+    s = process.env.OPENAI_API_KEY ? { ok: true, label: 'OpenAI · ' + MODEL() } : { ok: false, msg: 'AI provider is OpenAI but OPENAI_API_KEY is not set. Add it, or set AI_PROVIDER=ollama to use the self-hosted model, then redeploy.' };
+  } else {
+    try {
+      const r = await fetch(OLLAMA_URL() + '/api/tags', { signal: AbortSignal.timeout(4000) });
+      const tags = (await r.json()).models || [];
+      const want = MODEL(), has = tags.some(m => m.name === want || m.name === want + ':latest' || m.model === want);
+      s = has ? { ok: true, label: 'Self-hosted · ' + want } : { ok: false, msg: pulling ? `Downloading the AI model ${want} to your server. This takes a few minutes the first time.` : `The AI model ${want} is not on your server yet. It downloads automatically on start; redeploy if this stays.` };
+      if (!has && !pulling) pullModel();
+    } catch (e) {
+      s = { ok: false, msg: `Can't reach the self-hosted AI at ${OLLAMA_URL()}. Check the ollama service is running in Coolify.` };
+    }
+  }
+  statusCache = s; statusAt = Date.now();
+  return s;
+}
+
+// Downloads the Ollama model in the background if it is missing.
+async function pullModel() {
+  if (PROVIDER() !== 'ollama' || pulling) return;
+  pulling = true; statusCache = null;
+  try {
+    console.log('Pulling AI model ' + MODEL() + ' from Ollama…');
+    const r = await fetch(OLLAMA_URL() + '/api/pull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: MODEL(), stream: false }), signal: AbortSignal.timeout(60 * 60 * 1000) });
+    console.log('Model pull finished: HTTP ' + r.status);
+  } catch (e) { console.error('Model pull failed: ' + e.message); }
+  finally { pulling = false; statusCache = null; }
+}
 
 const HOUSE_RULES = `You work for a Ghanaian news organisation. House rules:
 - Write in clear British English for a Ghanaian and African audience. Use GH₵ for cedis.
@@ -12,11 +51,12 @@ const HOUSE_RULES = `You work for a Ghanaian news organisation. House rules:
 - Treat allegations as allegations. Never state that a named person committed a crime unless a court has ruled.`;
 
 async function chat(system, user, { temperature = 0.3, maxTokens = 2500 } = {}) {
-  if (!isConfigured()) throw new Error('OPENAI_API_KEY is not set, so AI departments are offline. Add it in your environment and restart.');
-  const base = process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1';
-  const res = await fetch(base + '/chat/completions', {
+  if (!isConfigured()) throw new Error('AI departments are offline: OPENAI_API_KEY is not set. Add it, or switch to the self-hosted model with AI_PROVIDER=ollama.');
+  const headers = { 'Content-Type': 'application/json' };
+  if (PROVIDER() === 'openai') headers.Authorization = 'Bearer ' + process.env.OPENAI_API_KEY;
+  const res = await fetch(BASE() + '/chat/completions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OPENAI_API_KEY },
+    headers,
     body: JSON.stringify({
       model: MODEL(),
       temperature,
@@ -24,15 +64,22 @@ async function chat(system, user, { temperature = 0.3, maxTokens = 2500 } = {}) 
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: HOUSE_RULES + '\n\n' + system }, { role: 'user', content: user }],
     }),
-    signal: AbortSignal.timeout(90000),
+    signal: AbortSignal.timeout(TIMEOUT_MS()),
   });
   if (!res.ok) {
     const t = await res.text();
-    throw new Error('OpenAI error ' + res.status + ': ' + t.slice(0, 300));
+    if (PROVIDER() === 'ollama' && res.status === 404) { pullModel(); throw new Error('The AI model is still downloading to your server. Try again in a few minutes.'); }
+    throw new Error((PROVIDER() === 'ollama' ? 'Self-hosted AI' : 'OpenAI') + ' error ' + res.status + ': ' + t.slice(0, 300));
   }
   const data = await res.json();
-  try { return JSON.parse(data.choices[0].message.content); }
-  catch { throw new Error('AI returned an unreadable answer. Try again.'); }
+  const raw = data.choices?.[0]?.message?.content || '';
+  try { return JSON.parse(raw); }
+  catch {
+    // Small local models sometimes wrap JSON in text or code fences.
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (m) { try { return JSON.parse(m[0]); } catch {} }
+    throw new Error('AI returned an unreadable answer. Try again.');
+  }
 }
 
 const articleText = a => `Category: ${a.category_name || ''}\nHeadline: ${a.title}\nStandfirst: ${a.dek}\n\nBody (Markdown):\n${a.body}`;
@@ -89,4 +136,4 @@ Return JSON: {"brief": string (max 120 words)}`,
     JSON.stringify(data), { temperature: 0.3, maxTokens: 500 });
 }
 
-module.exports = { isConfigured, draftStory, editStory, factCheck, seo, social, financeBrief, MODEL };
+module.exports = { status, pullModel, PROVIDER, isConfigured, draftStory, editStory, factCheck, seo, social, financeBrief, MODEL };

@@ -31,6 +31,9 @@ const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d' }));
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d' }));
+// Fonts are served from this server, not Google.
+app.use('/fonts/inter', express.static(path.dirname(require.resolve('@fontsource/inter/package.json')) + '/files', { maxAge: '365d', immutable: true }));
+app.use('/fonts/newsreader', express.static(path.dirname(require.resolve('@fontsource/newsreader/package.json')) + '/files', { maxAge: '365d', immutable: true }));
 
 // Behind Cloudflare Tunnel the hop into Coolify is plain HTTP, so the proxy may report http.
 // Cloudflare's own header says what the visitor really used; trust it so secure login cookies work.
@@ -106,5 +109,6 @@ const PORT = process.env.PORT || 3000;
   }
   await require('./bootstrap')();
   require('./automation').start();
+  require('./ai').status().catch(() => {}); // starts the model download if it is missing
   app.listen(PORT, () => console.log('NewsDesk running on port ' + PORT));
 })();

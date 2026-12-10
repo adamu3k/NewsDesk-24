@@ -60,7 +60,7 @@ router.post('/login', csrf, h(async (req, res) => {
 router.post('/logout', csrf, (req, res) => req.session.destroy(() => res.redirect('/admin/login')));
 
 router.use(requireLogin, csrf);
-router.use((req, res, next) => { res.locals.aiOn = ai.isConfigured(); res.locals.STAGE_LABEL = pipeline.STAGE_LABEL; next(); });
+router.use(h(async (req, res, next) => { const st = await ai.status(); res.locals.aiOn = st.ok; res.locals.aiStatus = st; res.locals.STAGE_LABEL = pipeline.STAGE_LABEL; next(); }));
 
 // ---------- dashboard ----------
 const DEPTS = [
