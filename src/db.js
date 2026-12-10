@@ -40,6 +40,25 @@ const DEFAULT_SETTINGS = {
   currency: process.env.CURRENCY || 'GH₵',
 };
 
+// Starter news sources (RSS), checked working in Dec 2026. Added once, only when no feeds exist yet.
+// Edit or remove them any time on the News sources page.
+const DEFAULT_FEEDS = [
+  ['MyJoyOnline', 'https://www.myjoyonline.com/feed/', 'ghana'],
+  ['Graphic Online', 'https://www.graphic.com.gh/news.feed?type=rss', 'ghana'],
+  ['3News', 'https://3news.com/feed.xml', 'ghana'],
+  ['MyJoyOnline Politics', 'https://www.myjoyonline.com/politics/feed/', 'politics'],
+  ['MyJoyOnline Business', 'https://www.myjoyonline.com/business/feed/', 'business'],
+  ['BBC Business', 'https://feeds.bbci.co.uk/news/business/rss.xml', 'business'],
+  ['BBC Africa', 'https://feeds.bbci.co.uk/news/world/africa/rss.xml', 'africa'],
+  ['UN News Africa', 'https://news.un.org/feed/subscribe/en/news/region/africa/feed/rss.xml', 'africa'],
+  ['BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml', 'world'],
+  ['Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml', 'world'],
+  ['GhanaSoccernet', 'https://ghanasoccernet.com/rss', 'sports'],
+  ['MyJoyOnline Entertainment', 'https://www.myjoyonline.com/entertainment/feed/', 'entertainment'],
+  ['Ameyaw Debrah', 'https://ameyawdebrah.com/feed/', 'entertainment'],
+  ['TechCabal', 'https://techcabal.com/feed/', 'technology'],
+];
+
 async function migrate() {
   await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
   for (let i = 0; i < CATEGORIES.length; i++) {
@@ -48,6 +67,15 @@ async function migrate() {
       `INSERT INTO categories (slug, name, heading, position) VALUES ($1,$2,$3,$4)
        ON CONFLICT (slug) DO NOTHING`, [slug, name, heading, i]);
   }
+  const nFeeds = await one('SELECT count(*)::int AS n FROM feeds');
+  const seeded = await one(`SELECT value FROM settings WHERE key='feeds_seeded'`);
+  if (nFeeds.n === 0 && !seeded) {
+    for (const [name, url, cat] of DEFAULT_FEEDS) {
+      await q(`INSERT INTO feeds (name, url, category_id) VALUES ($1,$2,(SELECT id FROM categories WHERE slug=$3)) ON CONFLICT (url) DO NOTHING`, [name, url, cat]);
+    }
+    console.log('Added ' + DEFAULT_FEEDS.length + ' starter news sources');
+  }
+  await q(`INSERT INTO settings (key, value) VALUES ('feeds_seeded','true') ON CONFLICT (key) DO NOTHING`);
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
     await q('INSERT INTO settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO NOTHING', [k, v]);
   }
