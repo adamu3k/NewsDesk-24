@@ -32,7 +32,16 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d' }));
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d' }));
 
+// Behind Cloudflare Tunnel the hop into Coolify is plain HTTP, so the proxy may report http.
+// Cloudflare's own header says what the visitor really used; trust it so secure login cookies work.
+app.use((req, res, next) => {
+  const v = req.get('cf-visitor');
+  if (v && /"scheme"\s*:\s*"https"/.test(v)) req.headers['x-forwarded-proto'] = 'https';
+  next();
+});
+
 app.use(session({
+  proxy: true,
   store: new PgSession({ pool: db.pool, createTableIfMissing: true }),
   name: 'nd24.sid',
   secret: process.env.SESSION_SECRET,
