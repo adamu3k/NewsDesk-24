@@ -109,6 +109,8 @@ const PORT = process.env.PORT || 3000;
   }
   await require('./bootstrap')();
   require('./automation').start();
+  // Give existing stories without a photo one from their source, in the background.
+  setTimeout(() => require('./images').backfill(100).catch(e => console.error('photo backfill', e)), 5000);
   require('./ai').status().catch(() => {}); // starts the model download if it is missing
   app.listen(PORT, () => console.log('NewsDesk running on port ' + PORT));
 })();

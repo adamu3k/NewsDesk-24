@@ -191,6 +191,8 @@ async function draftFromFeedItem(itemId, actor = 'News AI') {
   const d = await ai.draftStory({ title: it.title, summary: it.summary, link: it.link, category: it.category_name });
   const id = await createArticle({ title: d.title || it.title, dek: d.dek || '', body: d.body || '', category_id: it.category_id, ai_assisted: true, tags: d.tags || [] });
   if (it.link) await q('INSERT INTO sources (article_id, url, title, added_by) VALUES ($1,$2,$3,$4)', [id, it.link, it.title, 'News AI']);
+  const img = it.image_url || await require('./images').fromPage(it.link);
+  if (img) await q('UPDATE articles SET image_url=$2 WHERE id=$1', [id, img]);
   await q('UPDATE feed_items SET article_id=$2 WHERE id=$1', [itemId, id]);
   await log(actor, `Drafted "${d.title || it.title}" from a feed item`, id);
   return id;

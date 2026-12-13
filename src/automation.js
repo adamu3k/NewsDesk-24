@@ -4,8 +4,13 @@ const cron = require('node-cron');
 const { q, one, many, log, settings } = require('./db');
 const pipeline = require('./pipeline');
 const ai = require('./ai');
+const images = require('./images');
 
-const parser = new Parser({ timeout: 20000, headers: { 'User-Agent': 'NewsDesk24/1.0 (+feed reader)' } });
+const parser = new Parser({
+  timeout: 20000,
+  headers: { 'User-Agent': 'NewsDesk24/1.0 (+feed reader)' },
+  customFields: { item: [['media:content', 'mediaContent', { keepArray: true }], ['media:thumbnail', 'mediaThumbnail', { keepArray: true }], ['media:group', 'mediaGroup', { keepArray: true }], ['content:encoded', 'contentEncoded'], 'image'] },
+});
 
 async function fetchFeed(feed) {
   try {
@@ -14,10 +19,11 @@ async function fetchFeed(feed) {
     for (const it of (f.items || []).slice(0, 30)) {
       const guid = String(it.guid || it.link || it.title).slice(0, 500);
       const summary = (it.contentSnippet || it.summary || '').replace(/\s+/g, ' ').slice(0, 1500);
-      const r = await q(`INSERT INTO feed_items (feed_id, guid, title, link, summary, published_at)
-        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (guid) DO NOTHING`,
-        [feed.id, guid, (it.title || '(untitled)').slice(0, 300), it.link || null, summary, it.isoDate ? new Date(it.isoDate) : null]);
-      added += r.rowCount;
+      const img = images.fromFeedItem(it);
+      const r = await q(`INSERT INTO feed_items (feed_id, guid, title, link, summary, published_at, image_url)
+        VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (guid) DO UPDATE SET image_url=COALESCE(feed_items.image_url, EXCLUDED.image_url) RETURNING (xmax = 0) AS inserted`,
+        [feed.id, guid, (it.title || '(untitled)').slice(0, 300), it.link || null, summary, it.isoDate ? new Date(it.isoDate) : null, img]);
+      if (r.rows[0] && r.rows[0].inserted) added++;
     }
     await q('UPDATE feeds SET last_fetched_at=now(), last_error=NULL WHERE id=$1', [feed.id]);
     return added;
@@ -60,6 +66,7 @@ async function autoRun({ force = false } = {}) {
         } catch (e) { await log('Chief AI Administrator', 'Step failed: ' + e.message, w.id); break; }
       }
     }
+    try { await images.backfill(); } catch (e) { await log('News AI', 'Photo search problem: ' + e.message); }
     const waiting = await one(`SELECT count(*)::int n FROM articles WHERE status='review'`);
     await log('Chief AI Administrator', `Cycle finished. ${waiting.n} stor${waiting.n === 1 ? 'y waits' : 'ies wait'} for human approval`);
     return 'Done';

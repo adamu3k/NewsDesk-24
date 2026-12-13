@@ -18,7 +18,7 @@
       <% } else if (a.video_url) { %>
         <video class="video" src="<%= a.video_url %>" controls playsinline></video>
       <% } else if (a.image_url) { %>
-        <figure class="hero"><img src="<%= a.image_url %>" alt=""></figure>
+        <figure class="hero"><img src="<%= a.image_url %>" alt="" referrerpolicy="no-referrer"></figure>
       <% } %>
       <div class="body"><%- md(a.body) %></div>
       <%- include('partials/ad', { c: adIn, slot: site.adsense_slot_article, size: 'wide' }) %>
