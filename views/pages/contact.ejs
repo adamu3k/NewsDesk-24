@@ -1,0 +1,13 @@
+<% if (site.contact_email) { %>
+<p>The fastest way to reach us is by email: <a href="mailto:<%= site.contact_email %>"><b><%= site.contact_email %></b></a>.</p>
+<p>Please put the subject in the title of your email so it reaches the right person:</p>
+<ul>
+  <li><b>Correction:</b> the story link and what is wrong.</li>
+  <li><b>News tip:</b> what happened, where and when, and how we can confirm it.</li>
+  <li><b>Advertising:</b> banners, video ads and sponsored stories.</li>
+  <li><b>Privacy:</b> questions about your data. See our <a href="/privacy">privacy policy</a>.</li>
+</ul>
+<p>We aim to reply within two working days.</p>
+<% } else { %>
+<p>Our contact details are being updated. Please check back soon.</p>
+<% } %>

@@ -111,3 +111,10 @@ footer.site .copy{display:block;padding-block:12px;border-top:1px solid #333;col
 @media(max-width:700px){.mast .wrap{grid-template-columns:1fr}.mastside{display:none}}
 @media(max-width:520px){.grid,.grid.g3{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.tk span{padding-left:0;white-space:normal}}
+/* Static pages (about, privacy, etc.) */
+.small{font-size:14px}
+.static-page{padding-block:4px 40px}
+.static-page ul{padding-left:22px;margin:0 0 1.1em}
+.static-page li{margin-bottom:.4em}
+footer.site .footlinks{margin-bottom:6px}
+footer.site .footlinks a{color:inherit}
