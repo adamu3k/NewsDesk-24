@@ -1,8 +1,8 @@
 <footer class="site"><div class="wrap">
   <div><h4><%= site.site_name %></h4><p><%= site.tagline %></p></div>
   <div><b>Sections</b><br><% cats.forEach((c, i) => { %><a href="/section/<%= c.slug %>"><%= c.name %></a><%= i < cats.length - 1 ? ' · ' : '' %><% }) %></div>
-  <div><b>Editorial standards</b><br>Some stories are produced with AI tools and automated fact-checking; each story says how it was made at the end. Sensitive stories are always approved by a person.<% if (site.contact_email) { %> Corrections: <a href="mailto:<%= site.contact_email %>"><%= site.contact_email %></a><% } %></div>
-  <div><b>Advertise with us</b><br>Banners, video and sponsored stories.<% if (site.contact_email) { %><br><%= site.contact_email %><% } %><br><a href="/rss.xml">RSS feed</a></div>
-</div><div class="wrap copy">© <%= new Date().getFullYear() %> <%= site.site_name %></div></footer>
+  <div><b>Editorial standards</b><br>Some stories are produced with AI tools and automated fact-checking; each story says how it was made at the end. Sensitive stories are always approved by a person. <a href="/editorial-policy">Editorial policy</a>.<% if (site.contact_email) { %> Corrections: <a href="mailto:<%= site.contact_email %>"><%= site.contact_email %></a><% } %></div>
+  <div><b>Advertise with us</b><br>Banners, video and sponsored stories.<% if (site.contact_email) { %><br><%= site.contact_email %><% } %><br><a href="/contact">Contact us</a> · <a href="/rss.xml">RSS feed</a></div>
+</div><div class="wrap copy"><nav class="footlinks" aria-label="About this site"><a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/editorial-policy">Editorial policy</a> · <a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a></nav>© <%= new Date().getFullYear() %> <%= site.site_name %></div></footer>
 </body>
 </html>

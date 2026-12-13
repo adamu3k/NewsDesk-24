@@ -1,0 +1,6 @@
+<%- include('partials/header') %>
+<main class="wrap">
+  <div class="pagehead"><h1><%= heading %></h1><% if (updated) { %><p class="mute small">Last updated <%= updated %></p><% } %></div>
+  <article class="story static-page"><div class="body"><%- include('pages/' + slug) %></div></article>
+</main>
+<%- include('partials/footer') %>

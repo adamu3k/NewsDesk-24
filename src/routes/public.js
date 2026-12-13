@@ -68,6 +68,19 @@ router.get('/search', async (req, res) => {
   res.render('search', { term, list, title: term ? 'Search: ' + term : 'Search', description: '' });
 });
 
+// Static pages: About, Contact, Privacy, Terms, Editorial policy. Needed for AdSense review.
+const PAGES = {
+  about: { heading: 'About us', description: 'Who we are and how we report the news.' },
+  contact: { heading: 'Contact us', description: 'Corrections, news tips, advertising and privacy questions.' },
+  privacy: { heading: 'Privacy policy', description: 'What we collect, cookies, Google AdSense and your choices.', updated: '13 December 2026' },
+  terms: { heading: 'Terms of use', description: 'The terms for using this website.', updated: '13 December 2026' },
+  'editorial-policy': { heading: 'Editorial policy', description: 'Our sources, AI use, fact-checking and corrections.', updated: '13 December 2026' },
+};
+router.get('/:page(about|contact|privacy|terms|editorial-policy)', (req, res) => {
+  const p = PAGES[req.params.page];
+  res.render('page', { slug: req.params.page, heading: p.heading, updated: p.updated || null, title: p.heading, description: p.description });
+});
+
 // Ad click tracking. Only redirects to http(s) URLs stored on a campaign.
 router.get('/go/:id', async (req, res, next) => {
   const c = await one('SELECT id, link_url FROM campaigns WHERE id=$1', [parseInt(req.params.id, 10) || 0]);
@@ -90,6 +103,7 @@ router.get('/sitemap.xml', async (req, res) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
 <url><loc>${b}/</loc><changefreq>always</changefreq></url>
 ${cats.map(c => `<url><loc>${b}/section/${c.slug}</loc><changefreq>hourly</changefreq></url>`).join('\n')}
+${Object.keys(PAGES).map(p => `<url><loc>${b}/${p}</loc><changefreq>monthly</changefreq></url>`).join('\n')}
 ${list.map(a => `<url><loc>${b}/article/${x(a.slug)}</loc><lastmod>${new Date(a.updated_at).toISOString()}</lastmod>${recent.includes(a) ? `<news:news><news:publication><news:name>${x(site.site_name)}</news:name><news:language>en</news:language></news:publication><news:publication_date>${new Date(a.published_at).toISOString()}</news:publication_date><news:title>${x(a.title)}</news:title></news:news>` : ''}</url>`).join('\n')}
 </urlset>`);
 });
