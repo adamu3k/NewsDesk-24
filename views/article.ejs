@@ -9,7 +9,7 @@
 <main class="wrap">
   <div class="artgrid">
     <article class="story">
-      <% if (a.sponsored_label) { %><span class="kick sp"><%= a.sponsored_label %></span><% } else { %><a class="kick" href="/section/<%= a.category_slug %>"><%= a.category_name %></a><% } %>
+      <% if (a.sponsored_label) { %><span class="kick sp"><%= a.sponsored_label %></span><% } else { %><a class="kick k-<%= a.category_slug %>" href="/section/<%= a.category_slug %>"><%= a.category_name %></a><% } %>
       <h1><%= a.title %></h1>
       <p class="dek"><%= a.dek %></p>
       <div class="by"><%= author ? 'By ' + author.name + ' · ' : '' %><%= fmtDate(a.published_at) %><% if (a.updated_at - a.published_at > 600000) { %> · Updated <%= ago(a.updated_at) %><% } %></div>
