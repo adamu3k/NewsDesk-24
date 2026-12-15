@@ -24,6 +24,7 @@ router.post('/drafts', async (req, res) => {
   let draft = { title, dek: summary, body, tags: [] };
   if (ai_draft && ai.isConfigured()) draft = await ai.draftStory({ title, summary: summary || body, link, category: cat?.name });
   const id = await pipeline.createArticle({ title: draft.title || title, dek: draft.dek || '', body: draft.body || '', category_id: cat?.id || null, ai_assisted: !!ai_draft, tags: draft.tags || [] });
+  if (/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(req.body.video_url || '')) await q('UPDATE articles SET video_url=$2 WHERE id=$1', [id, req.body.video_url]);
   if (/^https?:\/\//i.test(link)) await q('INSERT INTO sources (article_id, url, title, added_by) VALUES ($1,$2,$3,$4)', [id, link, title, 'n8n']);
   await log('News AI', `Received "${draft.title || title}" from n8n`, id);
   res.status(201).json({ id, status: 'draft' });
