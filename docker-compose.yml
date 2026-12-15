@@ -1,4 +1,5 @@
-# NewsDesk 24: app + Postgres. AI runs on OpenAI (set OPENAI_API_KEY); the self-hosted Ollama service was removed to save server memory. Works as-is in Coolify ("Docker Compose" build pack) or with `docker compose up -d`.
+# NewsDesk 24: app + Postgres. AI runs on Ollama on another machine (set AI_PROVIDER=ollama and OLLAMA_URL=http://<that-machine-ip>:11434)
+# or on OpenAI (set OPENAI_API_KEY). Ollama no longer runs on this server, to save memory. Works as-is in Coolify ("Docker Compose" build pack) or with `docker compose up -d`.
 services:
   app:
     build: .
@@ -16,8 +17,10 @@ services:
       SITE_NAME: ${SITE_NAME:-NewsDesk 24}
       SITE_TAGLINE: ${SITE_TAGLINE:-Your trusted source for news, 24/7}
       CONTACT_EMAIL: ${CONTACT_EMAIL:-}
-      AI_PROVIDER: openai
-      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-90}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-600}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       N8N_API_KEY: ${N8N_API_KEY:-}

@@ -24,7 +24,7 @@ async function status() {
       s = has ? { ok: true, label: 'Self-hosted · ' + want } : { ok: false, msg: pulling ? `Downloading the AI model ${want} to your server. This takes a few minutes the first time.` : `The AI model ${want} is not on your server yet. It downloads automatically on start; redeploy if this stays.` };
       if (!has && !pulling) pullModel();
     } catch (e) {
-      s = { ok: false, msg: `Can't reach the self-hosted AI at ${OLLAMA_URL()}. Check the ollama service is running in Coolify.` };
+      s = { ok: false, msg: `Can't reach the self-hosted AI at ${OLLAMA_URL()}. Check that Ollama is running on that machine, listening on the network (OLLAMA_HOST=0.0.0.0), and that OLLAMA_URL is set in Coolify.` };
     }
   }
   statusCache = s; statusAt = Date.now();
