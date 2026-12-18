@@ -54,25 +54,51 @@ async function chat(system, user, { temperature = 0.3, maxTokens = 2500 } = {}) 
   if (!isConfigured()) throw new Error('AI departments are offline: OPENAI_API_KEY is not set. Add it, or switch to the self-hosted model with AI_PROVIDER=ollama.');
   const headers = { 'Content-Type': 'application/json' };
   if (PROVIDER() === 'openai') headers.Authorization = 'Bearer ' + process.env.OPENAI_API_KEY;
-  const res = await fetch(BASE() + '/chat/completions', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      model: MODEL(),
-      temperature,
-      max_tokens: maxTokens,
-      response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: HOUSE_RULES + '\n\n' + system }, { role: 'user', content: user }],
-    }),
-    signal: AbortSignal.timeout(TIMEOUT_MS()),
-  });
+  // Stream the answer. Node's fetch gives up if no response headers arrive
+  // within 5 minutes, and a slow CPU model can take longer than that to
+  // finish a story. Streaming sends headers right away and keeps the
+  // connection busy while tokens arrive.
+  let res;
+  try {
+    res = await fetch(BASE() + '/chat/completions', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: MODEL(),
+        temperature,
+        max_tokens: maxTokens,
+        stream: true,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: HOUSE_RULES + '\n\n' + system }, { role: 'user', content: user }],
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS()),
+    });
+  } catch (e) {
+    const why = e.cause?.code || e.cause?.message || e.name || e.message;
+    throw new Error((PROVIDER() === 'ollama' ? `Can't reach the self-hosted AI at ${OLLAMA_URL()}` : "Can't reach OpenAI") + ' (' + why + ')');
+  }
   if (!res.ok) {
     const t = await res.text();
     if (PROVIDER() === 'ollama' && res.status === 404) { pullModel(); throw new Error('The AI model is still downloading to your server. Try again in a few minutes.'); }
     throw new Error((PROVIDER() === 'ollama' ? 'Self-hosted AI' : 'OpenAI') + ' error ' + res.status + ': ' + t.slice(0, 300));
   }
-  const data = await res.json();
-  const raw = data.choices?.[0]?.message?.content || '';
+  let raw = '', buf = '';
+  const dec = new TextDecoder();
+  try {
+    for await (const chunk of res.body) {
+      buf += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const d = line.slice(5).trim();
+        if (d === '[DONE]') continue;
+        try { raw += JSON.parse(d).choices?.[0]?.delta?.content || ''; } catch {}
+      }
+    }
+  } catch (e) {
+    if (!raw) throw new Error('The AI stopped answering (' + (e.cause?.code || e.name || e.message) + '). Try again.');
+  }
   try { return JSON.parse(raw); }
   catch {
     // Small local models sometimes wrap JSON in text or code fences.
