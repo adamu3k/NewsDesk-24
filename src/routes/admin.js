@@ -379,6 +379,12 @@ router.post('/settings', requireRole('admin'), act(async (req) => {
   }
   if (b.ga_id && !/^G-[A-Z0-9]{6,12}$/.test(b.ga_id.trim())) throw new Error('Google Analytics ID should look like G-XXXXXXXXXX. Other settings were saved.');
   if (b.n8n_publish_webhook && !/^https?:\/\//.test(b.n8n_publish_webhook.trim())) throw new Error('The n8n webhook must be a full URL.');
+  const { hex } = require('../theme');
+  if (b.nav_bg !== undefined) await setSetting('nav_bg', hex(b.nav_bg, '#ffffff'));
+  if (b.nav_accent !== undefined) await setSetting('nav_accent', hex(b.nav_accent, '#d7193a'));
+  if (b.football_data_token && b.football_data_token.trim()) await setSetting('football_data_token', b.football_data_token.trim().slice(0, 100));
+  if (b.sports_competitions !== undefined) await setSetting('sports_competitions', String(b.sports_competitions).toUpperCase().replace(/[^A-Z0-9,]/g, '').slice(0, 100) || 'PL,CL,PD,SA,BL1,FL1');
+  if (b.highlight_channels !== undefined) await setSetting('highlight_channels', String(b.highlight_channels).split(/[\s,]+/).filter(c => /^UC[\w-]{22}$/.test(c)).join(' '));
   await setSetting('auto_pipeline', b.auto_pipeline === 'on' ? 'true' : 'false');
   await setSetting('ai_autopublish', b.ai_autopublish === 'on' ? 'on' : 'off');
   await log(req.session.user.name, 'Updated settings' + (b.auto_pipeline === 'on' ? ' (Chief AI auto-run on)' : '') + (b.ai_autopublish === 'on' ? ' (AI may publish non-sensitive stories)' : ''));

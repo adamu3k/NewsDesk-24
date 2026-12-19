@@ -6,5 +6,7 @@
 </div></header>
 <nav class="secnav" aria-label="Sections"><div class="wrap">
   <a href="/" <%- path === '/' ? 'aria-current="page"' : '' %>>Top stories</a>
-  <% cats.forEach(c => { %><a href="/section/<%= c.slug %>" <%- path === '/section/' + c.slug ? 'aria-current="page"' : '' %>><%= c.name %></a><% }) %>
+  <a href="/latest" <%- path === '/latest' ? 'aria-current="page"' : '' %>>Latest</a>
+  <a href="/trending" <%- path === '/trending' ? 'aria-current="page"' : '' %>>Trending</a>
+  <% cats.forEach(c => { const href = c.slug === 'sports' ? '/sports' : '/section/' + c.slug; %><a href="<%= href %>" <%- path === href || path === '/section/' + c.slug ? 'aria-current="page"' : '' %>><%= c.name %><% if (c.slug === 'sports') { %> <span class="livedot" aria-hidden="true"></span><% } %></a><% }) %>
 </div></nav>

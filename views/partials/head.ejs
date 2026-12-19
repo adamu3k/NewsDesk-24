@@ -10,7 +10,8 @@
 <meta property="og:description" content="<%= typeof description !== 'undefined' && description ? description : site.tagline %>">
 <% if (typeof image !== 'undefined' && image) { %><meta property="og:image" content="<%= image %>"><meta name="twitter:card" content="summary_large_image"><% } %>
 <link rel="alternate" type="application/rss+xml" title="<%= site.site_name %>" href="/rss.xml">
-<link rel="stylesheet" href="/static/css/site.css?v=20261215">
+<link rel="stylesheet" href="/static/css/site.css?v=20261219">
+<style>:root{--nav-bg:<%= navTheme.bg %>;--nav-fg:<%= navTheme.fg %>;--nav-hover:<%= navTheme.hover %>;--nav-hover-fg:<%= navTheme.hoverFg %>;--nav-active-bg:<%= navTheme.activeBg %>;--nav-active-fg:<%= navTheme.activeFg %>;--nav-border:<%= navTheme.border %>}</style>
 <% if (site.ga_id) { %>
 <script async src="https://www.googletagmanager.com/gtag/js?id=<%= site.ga_id %>"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','<%= site.ga_id %>');</script>

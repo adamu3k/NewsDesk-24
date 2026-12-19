@@ -51,6 +51,43 @@ router.get('/section/:slug', async (req, res, next) => {
   res.render('section', { cat, list: list.slice(0, 20), more: list.length > 20, page, adTop: await ad('section_top'), adSide: await ad('sidebar'), title: cat.heading, description: cat.heading + ' from ' + res.locals.site.site_name });
 });
 
+// Latest and trending lists for the section bar.
+router.get('/latest', async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const list = await many(PUB + ' ORDER BY a.published_at DESC LIMIT 21 OFFSET $1', [(page - 1) * 20]);
+  await countPage();
+  res.render('section', { cat: { name: 'Latest', heading: 'Latest news' }, list: list.slice(0, 20), more: list.length > 20, page, adTop: await ad('section_top'), adSide: await ad('sidebar'), title: 'Latest news', description: 'The newest stories from ' + res.locals.site.site_name });
+});
+router.get('/trending', async (req, res) => {
+  let list = await many(PUB + ` AND a.published_at > now() - interval '3 days' ORDER BY a.views DESC, a.published_at DESC LIMIT 20`);
+  if (list.length < 6) list = await many(PUB + ` ORDER BY a.views DESC, a.published_at DESC LIMIT 20`);
+  await countPage();
+  res.render('section', { cat: { name: 'Trending', heading: 'Trending now' }, list, more: false, page: 1, adTop: await ad('section_top'), adSide: await ad('sidebar'), title: 'Trending now', description: 'Most-read stories on ' + res.locals.site.site_name });
+});
+
+// Sports hub: live scores, results, fixtures, tables, top scorers, highlights and sports news.
+const sports = require('../sports');
+router.get('/sports', async (req, res) => {
+  const { comps } = await sports.config();
+  const comp = comps.includes(String(req.query.comp || '').toUpperCase()) ? String(req.query.comp).toUpperCase() : comps[0];
+  const cat = await one(`SELECT * FROM categories WHERE slug='sports'`);
+  const [m, tbl, sc, hl, news] = await Promise.all([
+    sports.matches(), comp ? sports.table(comp) : null, comp ? sports.scorers(comp) : null, sports.highlights(),
+    cat ? many(PUB + ' AND a.category_id=$1 ORDER BY a.published_at DESC LIMIT 12', [cat.id]) : [],
+  ]);
+  const videos = news.filter(a => a.video_url);
+  await countPage();
+  res.render('sports', {
+    m, tbl, sc, hl, news, videos, comp, comps, names: sports.COMP_NAMES,
+    tab: ['live', 'results', 'tables', 'highlights', 'news'].includes(req.query.tab) ? req.query.tab : (m.ok && m.live.length ? 'live' : 'results'),
+    adSide: await ad('sidebar'), title: 'Sports: live scores, results and highlights', description: 'Live football scores, results, tables and official highlights on ' + res.locals.site.site_name,
+  });
+});
+router.get('/sports/live.json', async (req, res) => {
+  const m = await sports.matches();
+  res.set('Cache-Control', 'no-store').json(m.ok ? { ok: true, live: m.live } : { ok: false });
+});
+
 router.get('/article/:slug', async (req, res, next) => {
   const a = await one(PUB + ' AND a.slug=$1', [req.params.slug]);
   if (!a) return next();

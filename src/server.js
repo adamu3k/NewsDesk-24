@@ -76,6 +76,7 @@ app.use(async (req, res, next) => {
   try {
     res.locals.site = await db.settings();
     res.locals.cats = await db.many('SELECT * FROM categories ORDER BY position');
+    res.locals.navTheme = require('./theme').navTheme(res.locals.site);
     res.locals.user = req.session.user || null;
     res.locals.path = req.path;
     if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');

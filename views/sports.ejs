@@ -1,0 +1,130 @@
+<%- include('partials/header') %>
+<%
+  const t = d => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' });
+  const day = d => new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Accra' });
+  const e = v => String(v ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+  const crest = (src) => /^https:\/\//.test(src || '') ? `<img src="${e(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<i></i>';
+  const tabs = [['live', 'Live'], ['results', 'Results & fixtures'], ['tables', 'Tables & stats'], ['highlights', 'Highlights'], ['news', 'Sports news']];
+  const notice = r => !r ? '' : r.reason === 'token'
+    ? `<div class="sp-note">Live scores, results and tables switch on when an admin adds a football-data.org token in <b>Settings → Sports</b>.</div>`
+    : `<div class="sp-note">Scores are not available right now. ${e(r.msg)}</div>`;
+  const matchCard = (x, live) => `
+    <div class="mc${live ? ' live' : ''}">
+      <div class="mc-top"><span>${e(x.compName)}</span><span>${live ? `<b class="dot">LIVE${x.minute ? ' ' + e(x.minute) + "'" : ''}</b>` : x.status === 'FINISHED' ? 'FT · ' + day(x.at) : day(x.at) + ' · ' + t(x.at)}</span></div>
+      <div class="mc-row"><span class="tm">${crest(x.homeCrest)}${e(x.home)}</span><b>${e(x.hs)}</b></div>
+      <div class="mc-row"><span class="tm">${crest(x.awayCrest)}${e(x.away)}</span><b>${e(x.as)}</b></div>
+      ${x.status === 'FINISHED' && x.hth != null ? `<div class="mc-ht">Half time ${e(x.hth)}–${e(x.hta)}</div>` : ''}
+    </div>`;
+%>
+<main class="wrap sports">
+  <div class="sp-hero">
+    <div><span class="kick k-sports">Sports</span><h1>Live scores, results and highlights</h1>
+    <p class="mute">Top leagues every day, with official highlight videos from the leagues themselves.</p></div>
+  </div>
+
+  <div class="sp-tabs" role="tablist">
+    <% tabs.forEach(([k, label]) => { %><a role="tab" href="?tab=<%= k %><%= comp ? '&comp=' + comp : '' %>" data-tab="<%= k %>" aria-selected="<%= tab === k %>"><%= label %><% if (k === 'live' && m.ok && m.live.length) { %> <span class="cnt"><%= m.live.length %></span><% } %></a><% }) %>
+  </div>
+
+  <div class="secgrid">
+    <div>
+      <section class="sp-panel" data-panel="live" <%- tab === 'live' ? '' : 'hidden' %>>
+        <%- notice(m.ok ? null : m) %>
+        <div id="live-list" class="mgrid">
+          <% if (m.ok) { %><% if (m.live.length) { m.live.forEach(x => { %><%- matchCard(x, true) %><% }) } else { %><p class="mute">No matches are being played right now. <% if (m.fixtures.length) { %>Next kick-off: <b><%= m.fixtures[0].home %> v <%= m.fixtures[0].away %></b>, <%= day(m.fixtures[0].at) %> at <%= t(m.fixtures[0].at) %> (Ghana time).<% } %></p><% } %><% } %>
+        </div>
+        <p class="mute small">Scores update every minute. On the free data plan scores can run a few minutes behind.</p>
+      </section>
+
+      <section class="sp-panel" data-panel="results" <%- tab === 'results' ? '' : 'hidden' %>>
+        <%- notice(m.ok ? null : m) %>
+        <% if (m.ok) { %>
+          <h2 class="sp-h">Latest results</h2>
+          <% if (!m.results.length) { %><p class="mute">No results in the last three days.</p><% } %>
+          <div class="mgrid"><% m.results.slice(0, 24).forEach(x => { %><%- matchCard(x) %><% }) %></div>
+          <h2 class="sp-h">Coming up</h2>
+          <% if (!m.fixtures.length) { %><p class="mute">No fixtures in the next four days.</p><% } %>
+          <div class="mgrid"><% m.fixtures.slice(0, 24).forEach(x => { %><%- matchCard(x) %><% }) %></div>
+        <% } %>
+      </section>
+
+      <section class="sp-panel" data-panel="tables" <%- tab === 'tables' ? '' : 'hidden' %>>
+        <div class="chips"><% comps.forEach(c => { %><a class="chip" href="?tab=tables&comp=<%= c %>" <%- c === comp ? 'aria-current="true"' : '' %>><%= names[c] || c %></a><% }) %></div>
+        <%- notice(tbl && tbl.ok ? null : tbl) %>
+        <% if (tbl && tbl.ok) { tbl.groups.forEach(g => { %>
+          <div class="box tbl"><% if (g.group) { %><h3><%= g.group %></h3><% } %>
+          <table><thead><tr><th>#</th><th class="l">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>
+          <% g.rows.forEach(r => { %><tr><td><%= r.pos %></td><td class="l tm"><%- crest(r.crest) %><%= r.team %></td><td><%= r.p %></td><td><%= r.w %></td><td><%= r.d %></td><td><%= r.l %></td><td><%= r.gd > 0 ? '+' + r.gd : r.gd %></td><td><b><%= r.pts %></b></td></tr><% }) %>
+          </tbody></table></div>
+        <% }) } %>
+        <% if (sc && sc.ok && sc.rows.length) { %>
+          <div class="box tbl"><h3>Top scorers · <%= names[comp] || comp %></h3>
+          <table><thead><tr><th>#</th><th class="l">Player</th><th class="l">Team</th><th>Goals</th><th>Assists</th><th>Games</th></tr></thead><tbody>
+          <% sc.rows.forEach((r, i) => { %><tr><td><%= i + 1 %></td><td class="l"><b><%= r.name %></b></td><td class="l tm"><%- crest(r.crest) %><%= r.team %></td><td><b><%= r.goals %></b></td><td><%= r.assists ?? '–' %></td><td><%= r.played ?? '–' %></td></tr><% }) %>
+          </tbody></table></div>
+        <% } %>
+      </section>
+
+      <section class="sp-panel" data-panel="highlights" <%- tab === 'highlights' ? '' : 'hidden' %>>
+        <% if (!hl.length && !videos.length) { %><p class="mute">No highlight videos yet. They appear here after matches, usually within a few hours.</p><% } %>
+        <div class="vgrid">
+          <% hl.forEach(v => { %>
+            <button class="vid" type="button" data-yt="<%= v.id %>" aria-label="Play <%= v.title %>">
+              <span class="thumb"><img src="https://i.ytimg.com/vi/<%= v.id %>/hqdefault.jpg" alt="" loading="lazy"><span class="play"></span></span>
+              <span class="vt"><%= v.title %></span><span class="vm"><%= v.channel %> · <%= ago(v.at) %></span>
+            </button>
+          <% }) %>
+        </div>
+        <p class="mute small">Official videos from the leagues' own YouTube channels, played in YouTube's player.</p>
+      </section>
+
+      <section class="sp-panel" data-panel="news" <%- tab === 'news' ? '' : 'hidden' %>>
+        <% if (!news.length) { %><p class="mute">No sports stories yet.</p><% } %>
+        <div class="grid g3"><% news.forEach(a => { %><%- include('partials/card', { a }) %><% }) %></div>
+        <p><a class="btn-link" href="/section/sports">All sports stories →</a></p>
+      </section>
+    </div>
+    <aside>
+      <% if (m.ok && m.results.length) { %><div class="box mini"><h3>Just finished</h3><% m.results.slice(0, 5).forEach(x => { %><div class="mini-r"><span><%= x.home %> <b><%= x.hs %>–<%= x.as %></b> <%= x.away %></span><small><%= x.compName %></small></div><% }) %></div><% } %>
+      <%- include('partials/ad', { c: adSide, slot: site.adsense_slot_article, size: 'box' }) %>
+    </aside>
+  </div>
+</main>
+<script>
+(function () {
+  var tabs = document.querySelectorAll('.sp-tabs [data-tab]'), panels = document.querySelectorAll('.sp-panel');
+  tabs.forEach(function (a) {
+    if (a.dataset.tab === 'tables') return; // tables reload to switch league
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      tabs.forEach(function (b) { b.setAttribute('aria-selected', b === a); });
+      panels.forEach(function (p) { p.hidden = p.dataset.panel !== a.dataset.tab; });
+      history.replaceState(null, '', a.getAttribute('href'));
+    });
+  });
+  document.querySelectorAll('.vid').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + b.dataset.yt + '?autoplay=1';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true; f.title = b.getAttribute('aria-label');
+      b.querySelector('.thumb').replaceWith(f);
+    }, { once: true });
+  });
+  var list = document.getElementById('live-list');
+  if (list) setInterval(function () {
+    if (document.hidden || list.closest('.sp-panel').hidden) return;
+    fetch('/sports/live.json').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok || !d.live.length) return;
+      list.innerHTML = d.live.map(function (x) {
+        var c = function (s) { return s ? '<img src="' + s + '" alt="" referrerpolicy="no-referrer">' : '<i></i>'; };
+        var e = function (s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (ch) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]; }); };
+        return '<div class="mc live"><div class="mc-top"><span>' + e(x.compName) + '</span><span><b class="dot">LIVE' + (x.minute ? ' ' + e(x.minute) + "'" : '') + '</b></span></div>' +
+          '<div class="mc-row"><span class="tm">' + c(x.homeCrest) + e(x.home) + '</span><b>' + e(x.hs) + '</b></div>' +
+          '<div class="mc-row"><span class="tm">' + c(x.awayCrest) + e(x.away) + '</span><b>' + e(x.as) + '</b></div></div>';
+      }).join('');
+    }).catch(function () {});
+  }, 60000);
+})();
+</script>
+<%- include('partials/footer') %>

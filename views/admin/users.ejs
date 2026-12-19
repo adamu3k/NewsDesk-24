@@ -1,6 +1,10 @@
 <%- include('top') %>
 <% const hid = `<input type="hidden" name="_csrf" value="${csrf}">`; %>
 <div class="ph"><div><h1>Users</h1><p class="mute">Writers create and edit stories. Editors also confirm facts, approve and publish. Admins manage users, settings and money.</p></div></div>
+<div class="box scroll" style="margin-bottom:16px"><table class="stack"><thead><tr><th>What they can do</th><th>Writer</th><th>Editor</th><th>Admin</th></tr></thead><tbody>
+<% [['Write and edit stories, run AI helpers on a draft', 1, 1, 1], ['Confirm facts, approve, publish, unpublish, reject', 0, 1, 1], ['Run a news cycle, manage news sources', 0, 1, 1], ['Add ad campaigns and income entries', 0, 1, 1], ['Delete stories, campaigns and income entries', 0, 0, 1], ['Add users, change roles, reset passwords', 0, 0, 1], ['Change settings (brand, colours, sports, AI)', 0, 0, 1]].forEach(r => { %>
+<tr><td data-l="Permission"><%= r[0] %></td><% [1, 2, 3].forEach(i => { %><td data-l="<%= ['', 'Writer', 'Editor', 'Admin'][i] %>"><%= r[i] ? '✓' : '–' %></td><% }) %></tr><% }) %>
+</tbody></table></div>
 <div class="box scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>New password</th><th></th></tr></thead><tbody>
 <% users.forEach(u => { const f = 'u' + u.id; %><tr>
   <td data-l="Name"><b><%= u.name %></b></td><td data-l="Email"><%= u.email %></td>

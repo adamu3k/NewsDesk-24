@@ -38,6 +38,11 @@ const DEFAULT_SETTINGS = {
   n8n_publish_webhook: process.env.N8N_PUBLISH_WEBHOOK || '',
   monthly_revenue_target: '40000',
   currency: process.env.CURRENCY || 'GH₵',
+  nav_bg: '#ffffff',
+  nav_accent: '#d7193a',
+  football_data_token: '',
+  sports_competitions: 'PL,CL,PD,SA,BL1,FL1',
+  highlight_channels: 'UCG5qGWdu8nIRZqJ_GgDwQ-w UCTv-XvfzLX3i4IGWAm4sbmA UCBJeMCIeLQos7wacox4hmLQ UC6UL29enLNe4mqwTfAyeNuw',
 };
 
 // Starter news sources (RSS), checked working in Dec 2026. Added once, only when no feeds exist yet.

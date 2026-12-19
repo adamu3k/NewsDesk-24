@@ -7,6 +7,25 @@
   <label>Public contact and corrections email<input name="contact_email" type="email" value="<%= site.contact_email %>"></label>
   <label>Currency symbol<input name="currency" value="<%= site.currency %>"></label>
 
+  <h3 class="full">Section bar colours</h3>
+  <p class="mute small full">The bar with Top stories, Latest, Trending, Ghana, World and the other sections. Pick a colour or type any hex code. Text colour adjusts itself so it stays readable.</p>
+  <div class="full navpick">
+    <div class="presets">
+      <% [['Classic', '#ffffff', '#d7193a'], ['Red', '#c8102e', '#ffffff'], ['Blue', '#1a56b8', '#ffffff'], ['Black', '#141821', '#d7193a'], ['Green', '#0f7040', '#ffd34d'], ['Ghana gold', '#fcd116', '#006b3f']].forEach(([n, b, a]) => { %>
+        <button type="button" class="sm preset" data-bg="<%= b %>" data-ac="<%= a %>" style="background:<%= b %>;color:<%= a %>;border:1px solid #d9dde6"><%= n %></button>
+      <% }) %>
+    </div>
+    <label>Bar background<input type="color" name="nav_bg" value="<%= site.nav_bg || '#ffffff' %>"></label>
+    <label>Highlight (current section)<input type="color" name="nav_accent" value="<%= site.nav_accent || '#d7193a' %>"></label>
+    <div class="navprev" id="navprev"><span class="on">Top stories</span><span>Latest</span><span>Trending</span><span>Ghana</span><span>World</span><span>Sports</span></div>
+  </div>
+
+  <h3 class="full">Sports</h3>
+  <label>football-data.org token <span class="mute small">(<%= site.football_data_token ? 'set' : 'not set' %>)</span><input type="password" name="football_data_token" placeholder="<%= site.football_data_token ? 'Leave blank to keep' : 'Paste your token' %>" autocomplete="off"></label>
+  <label>Competitions (codes)<input name="sports_competitions" value="<%= site.sports_competitions %>" placeholder="PL,CL,PD,SA,BL1,FL1"></label>
+  <label class="full">Highlight YouTube channel IDs (start with UC, separated by spaces)<input name="highlight_channels" value="<%= site.highlight_channels %>"></label>
+  <p class="mute small full">Scores, tables and top scorers on the <a href="/sports">Sports page</a> come from football-data.org (free plan: the 12 big competitions, scores a few minutes behind). Highlights are official league videos.</p>
+
   <h3 class="full">Google</h3>
   <label>Google Analytics 4 ID<input name="ga_id" value="<%= site.ga_id %>" placeholder="G-XXXXXXXXXX"></label>
   <p class="mute small">AdSense is set on the Advertising page.</p>
@@ -22,4 +41,29 @@
   <label>Monthly ad income target<input name="monthly_revenue_target" type="number" min="0" value="<%= site.monthly_revenue_target %>"></label>
   <div class="full"><button class="pri">Save settings</button></div>
 </form>
+<style>
+.navpick{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.navpick .presets{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.navpick input[type=color]{width:100%;height:44px;padding:4px;border-radius:10px}
+.navprev{grid-column:1/-1;display:flex;gap:4px;padding:8px;border-radius:12px;border:1px solid #e4e8f0;overflow-x:auto}
+.navprev span{padding:6px 12px;border-radius:999px;font-weight:600;font-size:14px;white-space:nowrap}
+</style>
+<script>
+(function () {
+  var f = document.querySelector('.navpick'); if (!f) return;
+  var bg = f.querySelector('[name=nav_bg]'), ac = f.querySelector('[name=nav_accent]'), pv = document.getElementById('navprev');
+  function lum(h) { var c = [1, 3, 5].map(function (i) { var v = parseInt(h.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+  function draw() {
+    var dark = lum(bg.value) < .35;
+    pv.style.background = bg.value;
+    pv.querySelectorAll('span').forEach(function (s) {
+      var on = s.classList.contains('on');
+      s.style.color = on ? (dark ? (lum(ac.value) > .4 ? '#141821' : '#fff') : ac.value) : (dark ? 'rgba(255,255,255,.82)' : '#5d6474');
+      s.style.background = on ? (dark ? ac.value : ac.value + '1f') : 'transparent';
+    });
+  }
+  f.querySelectorAll('.preset').forEach(function (b) { b.addEventListener('click', function () { bg.value = b.dataset.bg; ac.value = b.dataset.ac; draw(); }); });
+  bg.addEventListener('input', draw); ac.addEventListener('input', draw); draw();
+})();
+</script>
 <%- include('bottom') %>
