@@ -55,7 +55,8 @@ async function autoRun({ force = false } = {}) {
     const fresh = await many(`SELECT id FROM feed_items WHERE article_id IS NULL AND created_at > now() - interval '2 days'
       ORDER BY published_at DESC NULLS LAST LIMIT $1`, [limit]);
     for (const it of fresh) { try { await pipeline.draftFromFeedItem(it.id); } catch (e) { await log('News AI', 'Draft failed: ' + e.message); } }
-    const work = await many(`SELECT id FROM articles WHERE status IN ('draft','edit','fact','seo') ORDER BY updated_at LIMIT 8`);
+    // Newest stories first, so fresh news reaches the site before stale drafts.
+    const work = await many(`SELECT id FROM articles WHERE status IN ('draft','edit','fact','seo') AND created_at > now() - interval '3 days' ORDER BY created_at DESC LIMIT 8`);
     for (const w of work) {
       // Carry each story as far as it can go in one cycle; it always stops at Human approval.
       for (let step = 0; step < 4; step++) {
@@ -64,6 +65,15 @@ async function autoRun({ force = false } = {}) {
           const now = await one('SELECT status FROM articles WHERE id=$1', [w.id]);
           if (held || !now || now.status === 'review') break;
         } catch (e) { await log('Chief AI Administrator', 'Step failed: ' + e.message, w.id); break; }
+      }
+    }
+    // Stories already waiting at Human approval: let the Chief AI publish the
+    // everyday ones (if allowed in Settings). Each story is checked once.
+    if (s.ai_autopublish === 'on') {
+      const waitingNew = await many(`SELECT id FROM articles WHERE status='review' AND NOT ai_checked AND created_at > now() - interval '3 days' ORDER BY created_at DESC LIMIT 20`);
+      for (const w of waitingNew) {
+        await q('UPDATE articles SET ai_checked=true WHERE id=$1', [w.id]);
+        try { await pipeline.tryAiPublish(await pipeline.getArticle(w.id)); } catch (e) { await log('Chief AI Administrator', 'Publish check failed: ' + e.message, w.id); }
       }
     }
     try { await images.backfill(); } catch (e) { await log('News AI', 'Photo search problem: ' + e.message); }

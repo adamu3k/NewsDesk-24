@@ -55,58 +55,86 @@ async function chat(system, user, { temperature = 0.3, maxTokens = 2500 } = {}) 
   const headers = { 'Content-Type': 'application/json' };
   if (PROVIDER() === 'openai') headers.Authorization = 'Bearer ' + process.env.OPENAI_API_KEY;
   // Stream the answer. Node's fetch gives up if no response headers arrive
-  // within 5 minutes, and a slow CPU model can take longer than that to
-  // finish a story. Streaming sends headers right away and keeps the
-  // connection busy while tokens arrive.
+  // within 5 minutes, and a slow CPU model can take longer than that.
+  // Ollama uses its own API so we can raise the context window: its default
+  // (2048-4096 tokens) cuts off long stories and their JSON answers.
+  const ollama = PROVIDER() === 'ollama';
+  const messages = [{ role: 'system', content: HOUSE_RULES + '\n\n' + system }, { role: 'user', content: user }];
+  const url = ollama ? OLLAMA_URL() + '/api/chat' : BASE() + '/chat/completions';
+  const body = ollama
+    ? { model: MODEL(), messages, stream: true, format: 'json', keep_alive: '30m', options: { temperature, num_predict: maxTokens, num_ctx: parseInt(process.env.OLLAMA_NUM_CTX, 10) || 8192 } }
+    : { model: MODEL(), temperature, max_tokens: maxTokens, stream: true, response_format: { type: 'json_object' }, messages };
   let res;
   try {
-    res = await fetch(BASE() + '/chat/completions', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model: MODEL(),
-        temperature,
-        max_tokens: maxTokens,
-        stream: true,
-        response_format: { type: 'json_object' },
-        messages: [{ role: 'system', content: HOUSE_RULES + '\n\n' + system }, { role: 'user', content: user }],
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS()),
-    });
+    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS()) });
   } catch (e) {
     const why = e.cause?.code || e.cause?.message || e.name || e.message;
-    throw new Error((PROVIDER() === 'ollama' ? `Can't reach the self-hosted AI at ${OLLAMA_URL()}` : "Can't reach OpenAI") + ' (' + why + ')');
+    throw new Error((ollama ? `Can't reach the self-hosted AI at ${OLLAMA_URL()}` : "Can't reach OpenAI") + ' (' + why + ')');
   }
   if (!res.ok) {
     const t = await res.text();
-    if (PROVIDER() === 'ollama' && res.status === 404) { pullModel(); throw new Error('The AI model is still downloading to your server. Try again in a few minutes.'); }
-    throw new Error((PROVIDER() === 'ollama' ? 'Self-hosted AI' : 'OpenAI') + ' error ' + res.status + ': ' + t.slice(0, 300));
+    if (ollama && res.status === 404) { pullModel(); throw new Error('The AI model is still downloading to your server. Try again in a few minutes.'); }
+    throw new Error((ollama ? 'Self-hosted AI' : 'OpenAI') + ' error ' + res.status + ': ' + t.slice(0, 300));
   }
-  let raw = '', buf = '';
+  let raw = '', buf = '', stop = '';
   const dec = new TextDecoder();
+  const take = line => {
+    line = line.trim();
+    if (!line) return;
+    if (!ollama) {
+      if (!line.startsWith('data:')) return;
+      const d = line.slice(5).trim();
+      if (d === '[DONE]') return;
+      try { const j = JSON.parse(d); raw += j.choices?.[0]?.delta?.content || ''; stop = j.choices?.[0]?.finish_reason || stop; } catch {}
+    } else {
+      try { const j = JSON.parse(line); raw += j.message?.content || ''; if (j.done) stop = j.done_reason || 'stop'; if (j.error) throw new Error(j.error); } catch (e) { if (e.message && !/JSON/.test(e.message)) throw e; }
+    }
+  };
   try {
     for await (const chunk of res.body) {
       buf += dec.decode(chunk, { stream: true });
       let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        if (!line.startsWith('data:')) continue;
-        const d = line.slice(5).trim();
-        if (d === '[DONE]') continue;
-        try { raw += JSON.parse(d).choices?.[0]?.delta?.content || ''; } catch {}
-      }
+      while ((i = buf.indexOf('\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
     }
+    take(buf);
   } catch (e) {
     if (!raw) throw new Error('The AI stopped answering (' + (e.cause?.code || e.name || e.message) + '). Try again.');
   }
-  try { return JSON.parse(raw); }
-  catch {
-    // Small local models sometimes wrap JSON in text or code fences.
-    const m = raw.match(/\{[\s\S]*\}/);
-    if (m) { try { return JSON.parse(m[0]); } catch {} }
-    throw new Error('AI returned an unreadable answer. Try again.');
-  }
+  const parsed = parseLoose(raw);
+  if (parsed) return parsed;
+  console.error('Unreadable AI answer (stop: ' + stop + ', ' + raw.length + ' chars): ' + raw.slice(0, 300) + ' … ' + raw.slice(-200));
+  throw new Error(stop === 'length' ? 'AI answer was cut off (too long). Try again.' : 'AI returned an unreadable answer. Try again.');
 }
+
+// Small local models sometimes wrap JSON in text or code fences, or put raw
+// line breaks inside strings. Try to recover before giving up.
+function parseLoose(raw) {
+  const tries = [raw];
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (m) tries.push(m[0]);
+  for (const t of tries.slice()) tries.push(fixStrings(t));
+  for (const t of tries) { try { const v = JSON.parse(t); if (v && typeof v === 'object') return v; } catch {} }
+  return null;
+}
+function fixStrings(t) {
+  let out = '', inStr = false, esc = false;
+  for (const ch of t) {
+    if (inStr) {
+      if (esc) { esc = false; out += ch; continue; }
+      if (ch === '\\') { esc = true; out += ch; continue; }
+      if (ch === '"') { inStr = false; out += ch; continue; }
+      if (ch === '\n') { out += '\\n'; continue; }
+      if (ch === '\r') continue;
+      if (ch === '\t') { out += '\\t'; continue; }
+      out += ch;
+    } else {
+      if (ch === '"') inStr = true;
+      out += ch;
+    }
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
 
 const articleText = a => `Category: ${a.category_name || ''}\nHeadline: ${a.title}\nStandfirst: ${a.dek}\n\nBody (Markdown):\n${a.body}`;
 
