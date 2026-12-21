@@ -50,6 +50,16 @@ async function autoRun({ force = false } = {}) {
   running = true;
   try {
     await log('Chief AI Administrator', 'Started a news cycle');
+    // First, quick and AI-free: publish waiting everyday stories.
+    // Stories already waiting at Human approval: let the Chief AI publish the
+    // everyday ones (if allowed in Settings). Each story is checked once.
+    if (s.ai_autopublish === 'on') {
+      const waitingNew = await many(`SELECT id FROM articles WHERE status='review' AND NOT ai_checked AND created_at > now() - interval '3 days' ORDER BY created_at DESC LIMIT 20`);
+      for (const w of waitingNew) {
+        await q('UPDATE articles SET ai_checked=true WHERE id=$1', [w.id]);
+        try { await pipeline.tryAiPublish(await pipeline.getArticle(w.id)); } catch (e) { await log('Chief AI Administrator', 'Publish check failed: ' + e.message, w.id); }
+      }
+    }
     await fetchAllFeeds();
     const limit = Math.max(0, parseInt(s.auto_draft_limit, 10) || 0);
     const fresh = await many(`SELECT id FROM feed_items WHERE article_id IS NULL AND created_at > now() - interval '2 days'
@@ -65,15 +75,6 @@ async function autoRun({ force = false } = {}) {
           const now = await one('SELECT status FROM articles WHERE id=$1', [w.id]);
           if (held || !now || now.status === 'review') break;
         } catch (e) { await log('Chief AI Administrator', 'Step failed: ' + e.message, w.id); break; }
-      }
-    }
-    // Stories already waiting at Human approval: let the Chief AI publish the
-    // everyday ones (if allowed in Settings). Each story is checked once.
-    if (s.ai_autopublish === 'on') {
-      const waitingNew = await many(`SELECT id FROM articles WHERE status='review' AND NOT ai_checked AND created_at > now() - interval '3 days' ORDER BY created_at DESC LIMIT 20`);
-      for (const w of waitingNew) {
-        await q('UPDATE articles SET ai_checked=true WHERE id=$1', [w.id]);
-        try { await pipeline.tryAiPublish(await pipeline.getArticle(w.id)); } catch (e) { await log('Chief AI Administrator', 'Publish check failed: ' + e.message, w.id); }
       }
     }
     try { await images.backfill(); } catch (e) { await log('News AI', 'Photo search problem: ' + e.message); }
