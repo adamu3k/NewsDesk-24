@@ -138,3 +138,7 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT
 );
+
+-- Let the Chief AI look again at recent waiting stories that still carry
+-- [NEEDS CONFIRMATION] marks (it now removes those sentences before publishing).
+UPDATE articles SET ai_checked=false WHERE status='review' AND ai_checked AND created_at > now() - interval '5 days' AND body ILIKE '%[NEEDS CONFIRMATION]%';
