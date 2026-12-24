@@ -32,7 +32,8 @@ function detectSensitive(a) {
   const m = (a.title + ' ' + a.dek + ' ' + a.body).match(SENSITIVE_WORDS);
   return m ? 'Mentions "' + m[0].toLowerCase() + '"' : null;
 }
-const requiredSources = a => (a.sensitive ? 2 : 1);
+// One source is enough for every story (owner's choice, Dec 2026).
+const requiredSources = () => 1;
 const requiredApprovals = a => (a.sensitive ? 2 : 1);
 
 // Everything that blocks publication, in plain words. Empty list = ready.
