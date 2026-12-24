@@ -275,7 +275,7 @@ nav.tabs .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--
     api('story/' + id).then(function (d) {
       if (!d.ok) { $('#sheetIn').innerHTML = '<div class="grab"></div><p>' + esc(d.error) + '</p>'; return; }
       var s = d.story, h = '<div class="grab"></div>';
-      h += '<div class="tags" style="margin-bottom:8px"><span class="pill">' + esc(s.section || 'No section') + '</span><span class="pill">' + esc(s.status) + '</span>' + (s.sensitive ? '<span class="pill bad">Sensitive: ' + esc(s.sensitive_reason || '') + '</span>' : '') + (s.marks ? '<span class="pill warn">Has unconfirmed parts</span>' : '') + '</div>';
+      h += '<div class="tags" style="margin-bottom:8px"><span class="pill">' + esc(s.section || 'No section') + '</span><span class="pill">' + esc(({ draft: 'Draft', edit: 'Editing', fact: 'Fact check', seo: 'SEO', review: 'Waiting for approval', published: 'Live', rejected: 'Rejected' })[s.status] || s.status) + '</span>' + (s.sensitive ? '<span class="pill bad">Sensitive: ' + esc(s.sensitive_reason || '') + '</span>' : '') + (s.marks ? '<span class="pill warn">Has unconfirmed parts</span>' : '') + '</div>';
       h += '<h2>' + esc(s.title) + '</h2><p class="mute">' + esc(s.dek) + '</p>';
       if (s.image_url) h += '<img class="hero" src="' + esc(s.image_url) + '" alt="" referrerpolicy="no-referrer">';
       h += '<div class="body">' + s.html + '</div>';
