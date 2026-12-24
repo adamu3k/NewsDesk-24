@@ -15,6 +15,7 @@
     <a class="brand" href="/admin"><%= site.site_name %><small>AI control centre</small></a>
     <nav><% nav.forEach(n => { %><a href="<%= n[0] %>" <%- (n[0] === '/admin' ? path === '/admin' || path === '/admin/' : path.startsWith(n[0])) ? 'aria-current="page"' : '' %>><%= n[1] %></a><% }) %></nav>
     <div class="me">
+      <a href="/admin/app">📱 Phone app</a>
       <a href="/" target="_blank">View website ↗</a>
       <a href="/admin/account"><%= user.name %> · <%= user.role %></a>
       <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Sign out</button></form>

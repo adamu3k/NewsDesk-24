@@ -222,4 +222,4 @@ async function draftFromFeedItem(itemId, actor = 'News AI') {
   return id;
 }
 
-module.exports = { aiPublishBlockers, tryAiPublish, STAGES, STAGE_LABEL, NEXT, slugify, uniqueSlug, getArticle, getSources, getApprovals, detectSensitive, requiredSources, requiredApprovals, blockers, advance, runStage, approve, publish, createArticle, draftFromFeedItem, setStatus };
+module.exports = { dropUnconfirmed, aiPublishBlockers, tryAiPublish, STAGES, STAGE_LABEL, NEXT, slugify, uniqueSlug, getArticle, getSources, getApprovals, detectSensitive, requiredSources, requiredApprovals, blockers, advance, runStage, approve, publish, createArticle, draftFromFeedItem, setStatus };

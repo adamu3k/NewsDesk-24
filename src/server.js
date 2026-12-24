@@ -88,6 +88,9 @@ app.use(async (req, res, next) => {
 });
 
 app.get('/health', (req, res) => res.json({ ok: true }));
+// Phone app files: public so Android can install the app before sign-in.
+app.get('/admin/app/manifest.json', (req, res) => res.type('application/manifest+json').sendFile(path.join(__dirname, '..', 'public', 'app', 'manifest.json')));
+app.get('/admin/app/sw.js', (req, res) => res.set({ 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/admin/' }).type('application/javascript').sendFile(path.join(__dirname, '..', 'public', 'app', 'sw.js')));
 app.use('/api', require('./routes/api'));
 app.use('/admin', require('./routes/admin'));
 app.use('/', require('./routes/public'));

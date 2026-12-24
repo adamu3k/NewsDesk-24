@@ -28,7 +28,12 @@ const act = (fn, back) => h(async (req, res) => {
   catch (e) { flash(req, 'err', e.message); }
   if (!res.headersSent) res.redirect(typeof back === 'function' ? back(req) : (back || req.get('referer') || '/admin'));
 });
-const requireLogin = (req, res, next) => req.session.user ? next() : res.redirect('/admin/login');
+const requireLogin = (req, res, next) => {
+  if (req.session.user) return next();
+  if (req.path.startsWith('/app/api/')) return res.status(401).json({ ok: false, error: 'signed_out' });
+  if (req.method === 'GET') req.session.returnTo = req.originalUrl;
+  res.redirect('/admin/login');
+};
 const requireRole = (...roles) => (req, res, next) => roles.includes(req.session.user?.role) ? next() : res.status(403).render('404', { error: 'You do not have permission for this page.' });
 const csrf = (req, res, next) => {
   if (req.method !== 'POST') return next();
@@ -51,15 +56,19 @@ router.post('/login', csrf, h(async (req, res) => {
     flash(req, 'err', 'Wrong email or password.'); return res.redirect('/admin/login');
   }
   attempts.delete(ip);
+  const returnTo = req.session.returnTo;
   req.session.regenerate(err => {
     if (err) throw err;
     req.session.user = { id: u.id, name: u.name, email: u.email, role: u.role };
-    req.session.save(() => res.redirect('/admin'));
+    if (req.body.remember === 'on') req.session.cookie.maxAge = 30 * 24 * 3600 * 1000;
+    const back = /^\/admin(\/[\w\/-]*)?$/.test(returnTo || '') ? returnTo : '/admin';
+    req.session.save(() => res.redirect(back));
   });
 }));
 router.post('/logout', csrf, (req, res) => req.session.destroy(() => res.redirect('/admin/login')));
 
 router.use(requireLogin, csrf);
+router.use('/app', require('./app'));
 router.use(h(async (req, res, next) => { const st = await ai.status(); res.locals.aiOn = st.ok; res.locals.aiStatus = st; res.locals.STAGE_LABEL = pipeline.STAGE_LABEL; next(); }));
 
 // ---------- dashboard ----------
