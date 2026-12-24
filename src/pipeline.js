@@ -124,9 +124,30 @@ async function aiPublishBlockers(a, sources) {
   return out;
 }
 
+// The Editor AI marks facts it could not confirm with [NEEDS CONFIRMATION].
+// Before the Chief AI publishes, it takes out the sentences with those marks,
+// so unconfirmed claims never go live. If too much would be lost, a person decides.
+function dropUnconfirmed(body) {
+  const MARK = /\[NEEDS CONFIRMATION\]/i;
+  const out = body.split(/\n/).map(line => {
+    if (!MARK.test(line)) return line;
+    const kept = line.split(/(?<=[.!?])\s+/).filter(sen => !MARK.test(sen)).join(' ');
+    return kept;
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return out;
+}
+
 async function tryAiPublish(a) {
   const s = await settings();
   if (s.ai_autopublish !== 'on') return false;
+  if (/\[NEEDS CONFIRMATION\]/i.test(a.body || '')) {
+    const clean = dropUnconfirmed(a.body);
+    if (clean.length >= 400 && clean.length >= a.body.length * 0.6) {
+      await q('UPDATE articles SET body=$2, updated_at=now() WHERE id=$1', [a.id, clean]);
+      await log('Chief AI Administrator', `Removed unconfirmed sentences from "${a.title}" before publishing`, a.id);
+      a = await getArticle(a.id);
+    }
+  }
   const b = await aiPublishBlockers(a);
   if (b.length) { await log('Chief AI Administrator', `Left "${a.title}" for a human: ` + b.join(', '), a.id); return false; }
   await q('UPDATE articles SET ai_published=true WHERE id=$1', [a.id]);

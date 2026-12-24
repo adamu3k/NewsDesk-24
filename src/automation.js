@@ -54,7 +54,7 @@ async function autoRun({ force = false } = {}) {
     // Stories already waiting at Human approval: let the Chief AI publish the
     // everyday ones (if allowed in Settings). Each story is checked once.
     if (s.ai_autopublish === 'on') {
-      const waitingNew = await many(`SELECT id FROM articles WHERE status='review' AND NOT ai_checked AND created_at > now() - interval '3 days' ORDER BY created_at DESC LIMIT 20`);
+      const waitingNew = await many(`SELECT id FROM articles WHERE status='review' AND NOT ai_checked AND created_at > now() - interval '5 days' ORDER BY created_at DESC LIMIT 40`);
       for (const w of waitingNew) {
         await q('UPDATE articles SET ai_checked=true WHERE id=$1', [w.id]);
         try { await pipeline.tryAiPublish(await pipeline.getArticle(w.id)); } catch (e) { await log('Chief AI Administrator', 'Publish check failed: ' + e.message, w.id); }
