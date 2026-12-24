@@ -397,11 +397,11 @@ router.post('/backup/settings', requireRole('admin'), act(async (req) => {
   if (b.gdrive_client_secret && b.gdrive_client_secret.trim()) await setSetting('gdrive_client_secret', b.gdrive_client_secret.trim().slice(0, 200));
   await log(req.session.user.name, 'Updated backup settings');
   return 'Backup settings saved.';
-}));
+}, '/admin/backup'));
 router.post('/backup/now', requireRole('admin'), act(async () => {
   const r = await backup.createBackup();
   return `Backup done: ${(r.size / 1048576).toFixed(1)} MB` + (r.drive ? (String(r.drive).startsWith('failed') ? '. Google Drive ' + r.drive : ', uploaded to Google Drive.') : '. Connect Google Drive to keep a copy off this server.');
-}));
+}, '/admin/backup'));
 router.get('/backup/download', requireRole('admin'), (req, res) => {
   if (!fs.existsSync(backup.LATEST())) { flash(req, 'err', 'No backup yet. Press Back up now first.'); return res.redirect('/admin/backup'); }
   res.download(backup.LATEST(), backup.FILE_NAME);
@@ -426,7 +426,7 @@ router.post('/backup/google/disconnect', requireRole('admin'), act(async (req) =
   await setSetting('gdrive_refresh_token', ''); await setSetting('gdrive_file_id', '');
   await log(req.session.user.name, 'Disconnected Google Drive backups');
   return 'Google Drive disconnected. The file already on Drive stays there.';
-}));
+}, '/admin/backup'));
 const afterRestore = (req, res, r) => {
   req.session.regenerate(() => {
     req.session.flash = { type: 'ok', msg: `Restored ${r.rows} records from the backup made ${new Date(r.created_at).toLocaleString('en-GB')}. Sign in with an account from that backup.` };
