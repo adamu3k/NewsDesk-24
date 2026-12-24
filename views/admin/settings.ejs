@@ -31,8 +31,9 @@
   <p class="mute small">AdSense is set on the Advertising page.</p>
 
   <h3 class="full">Chief AI Administrator</h3>
-  <label class="check full"><input type="checkbox" name="auto_pipeline" <%= site.auto_pipeline === 'true' ? 'checked' : '' %>> Run news cycles automatically (every <%= process.env.AUTO_RUN_MINUTES || 30 %> minutes): fetch feeds, draft, edit, fact-check and optimise. Stories always stop at Human approval.</label>
+  <label class="check full"><input type="checkbox" name="auto_pipeline" <%= site.auto_pipeline === 'true' ? 'checked' : '' %>> Run news cycles automatically: fetch feeds, draft, edit, fact-check and optimise. Stories always stop at Human approval.</label>
   <label class="check full"><input type="checkbox" name="ai_autopublish" <%= site.ai_autopublish === 'on' ? 'checked' : '' %>> Let AI approve and publish everyday stories by itself. It only publishes when the story is not sensitive, has a source and a section, and the Fact Checker found no unsupported claim or high risk. Sensitive stories (politics, crime, courts, deaths, health) always wait for an editor.</label>
+  <label>Start a new cycle every (minutes, 1 = non-stop)<input name="auto_run_minutes" type="number" min="1" max="120" value="<%= site.auto_run_minutes || 1 %>"></label>
   <label>New drafts per cycle<input name="auto_draft_limit" type="number" min="0" max="20" value="<%= site.auto_draft_limit %>"></label>
   <p class="mute small">AI: <b><%= aiStatus.ok ? aiStatus.label : 'offline' %></b>. Model <code><%= model %></code>. Change it with <code>OLLAMA_MODEL</code> (self-hosted) or <code>AI_PROVIDER=openai</code> + <code>OPENAI_API_KEY</code>, then redeploy.</p>
 

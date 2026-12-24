@@ -1,0 +1,68 @@
+<%- include('top') %>
+<% const hid = `<input type="hidden" name="_csrf" value="${csrf}">`; const mb = n => (Number(n || 0) / 1048576).toFixed(1) + ' MB'; %>
+<div class="ph"><div><h1>Backup</h1><p class="mute">One file holds everything: stories, users, settings, ads, money records and uploaded images. Keep it on Google Drive so you can rebuild the site on any PC.</p></div></div>
+
+<div class="box" style="margin-bottom:16px">
+  <h3>Latest backup</h3>
+  <% if (site.backup_last_at) { %>
+    <p><b><%= fmtDate(site.backup_last_at) %></b> · <%= mb(site.backup_last_size) %><% if (site.backup_drive_at) { %> · on Google Drive since <%= fmtDate(site.backup_drive_at) %><% } %></p>
+  <% } else { %><p class="mute">No backup yet.</p><% } %>
+  <% if (site.backup_last_error) { %><div class="flash err">Last problem: <%= site.backup_last_error %></div><% } %>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <form method="post" action="/admin/backup/now"><%- hid %><button class="pri" data-busy="Backing up…" <%= busy ? 'disabled' : '' %>>Back up now</button></form>
+    <% if (local) { %><a class="btn" href="/admin/backup/download">Download backup file (<%= mb(local.size) %>)</a><% } %>
+  </div>
+</div>
+
+<form class="box form grid2" method="post" action="/admin/backup/settings" style="margin-bottom:16px"><%- hid %>
+  <h3 class="full">Schedule</h3>
+  <label>Back up automatically<select name="backup_schedule">
+    <% [['hourly', 'Every hour'], ['6h', 'Every 6 hours'], ['daily', 'Every day'], ['off', 'Off']].forEach(([v, l]) => { %><option value="<%= v %>" <%= site.backup_schedule === v ? 'selected' : '' %>><%= l %></option><% }) %>
+  </select></label>
+  <p class="mute small">Each backup replaces the previous one, on the server and on Google Drive.</p>
+
+  <h3 class="full">Google Drive</h3>
+  <% if (drive.connected) { %>
+    <p class="full">✅ <b>Connected.</b> Backups go to the folder <b>NewsDesk 24 backups</b> in your Google Drive, as <code>newsdesk24-backup.tar.gz</code>.</p>
+  <% } else { %>
+    <div class="full mute small">
+      <p><b>One-time setup (about 5 minutes):</b></p>
+      <ol>
+        <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a> with the Google account whose Drive you want to use, and create a project called NewsDesk Backup.</li>
+        <li>Go to <b>APIs &amp; Services → Library</b>, search <b>Google Drive API</b> and press <b>Enable</b>.</li>
+        <li>Go to <b>Google Auth Platform</b> (OAuth consent screen): choose <b>External</b>, fill in the app name and your email, and add yourself under <b>Test users</b>. Then press <b>Publish app</b> so the connection does not expire after 7 days.</li>
+        <li>Go to <b>Clients → Create client</b>: type <b>Web application</b>. Under <b>Authorised redirect URIs</b> add exactly:<br><code><%= callback %></code></li>
+        <li>Copy the <b>Client ID</b> and <b>Client secret</b> into the boxes below, save, then press <b>Connect Google Drive</b>.</li>
+      </ol>
+    </div>
+  <% } %>
+  <label>Google client ID<input name="gdrive_client_id" value="<%= site.gdrive_client_id %>" placeholder="…apps.googleusercontent.com" autocomplete="off"></label>
+  <label>Google client secret <span class="mute small">(<%= site.gdrive_client_secret ? 'set' : 'not set' %>)</span><input name="gdrive_client_secret" type="password" placeholder="<%= site.gdrive_client_secret ? 'Leave blank to keep' : 'Paste the secret' %>" autocomplete="off"></label>
+  <div class="full"><button class="pri">Save backup settings</button></div>
+</form>
+
+<div class="box" style="margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+  <% if (drive.connected) { %>
+    <form method="post" action="/admin/backup/google/disconnect"><%- hid %><button class="sm">Disconnect Google Drive</button></form>
+  <% } else { %>
+    <a class="btn pri" href="/admin/backup/google/connect" <%- drive.hasClient ? '' : 'aria-disabled="true" style="opacity:.5;pointer-events:none"' %>>Connect Google Drive</a>
+    <% if (!drive.hasClient) { %><span class="mute small">Save the client ID and secret first.</span><% } %>
+  <% } %>
+</div>
+
+<div class="box" style="border:1px solid #f3c2cb">
+  <h3>Restore</h3>
+  <p class="mute">Use this on a new or rebuilt server. It <b>replaces everything</b> on this site with the backup: stories, users, settings and images. You will be signed out; sign in with an account from the backup.</p>
+  <form class="form grid2" method="post" action="/admin/backup/restore?_csrf=<%= csrf %>" enctype="multipart/form-data">
+    <label>Backup file (.tar.gz)<input type="file" name="file" accept=".gz,.tgz,application/gzip" required></label>
+    <label>Type RESTORE to confirm<input name="confirm" autocomplete="off" required></label>
+    <div class="full"><button class="pri" data-busy="Restoring…">Restore from this file</button></div>
+  </form>
+  <% if (drive.connected) { %>
+  <form class="form grid2" method="post" action="/admin/backup/restore-drive" style="margin-top:12px"><%- hid %>
+    <label>Type RESTORE to confirm<input name="confirm" autocomplete="off" required></label>
+    <div><button data-busy="Restoring…">Restore the copy on Google Drive</button></div>
+  </form>
+  <% } %>
+</div>
+<%- include('bottom') %>

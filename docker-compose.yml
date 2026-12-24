@@ -27,10 +27,14 @@ services:
       N8N_PUBLISH_WEBHOOK: ${N8N_PUBLISH_WEBHOOK:-}
       GA_MEASUREMENT_ID: ${GA_MEASUREMENT_ID:-}
       ADSENSE_CLIENT: ${ADSENSE_CLIENT:-}
-      AUTO_RUN_MINUTES: ${AUTO_RUN_MINUTES:-30}
+      AUTO_RUN_MINUTES: ${AUTO_RUN_MINUTES:-1}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MONITOR_URLS: ${MONITOR_URLS:-}
       CURRENCY: ${CURRENCY:-GH₵}
     volumes:
       - uploads:/data/uploads
+      - backups:/data/backups
     expose:
       - "3000"
   db:
@@ -50,3 +54,4 @@ services:
 volumes:
   pgdata:
   uploads:
+  backups:

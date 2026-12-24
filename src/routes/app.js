@@ -68,7 +68,7 @@ router.get('/api/status', h(async (req, res) => {
     ok: true, now: new Date(),
     user: req.session.user,
     ai: { ok: st.ok, label: st.ok ? st.label : null, msg: st.ok ? null : st.msg, checkMs: Date.now() - t0, url: ai.PROVIDER() === 'ollama' ? (process.env.OLLAMA_URL || '') : 'OpenAI' },
-    pipeline: { running: automation.isRunning(), autoRun: s.auto_pipeline === 'true', autoPublish: s.ai_autopublish === 'on', counts, lastStart: lastStart?.at || null, lastEnd: lastEnd || null, lastOk: lastOk || null },
+    pipeline: { running: automation.isRunning(), autoRun: s.auto_pipeline === 'true', autoPublish: s.ai_autopublish === 'on', counts, lastStart: automation.lastRun() || lastStart?.at || null, lastEnd: lastEnd || null, lastOk: lastOk || null },
     day, errors, aiPub, pubToday, views,
     services: await services(),
   });

@@ -379,11 +379,88 @@ router.post('/account', act(async (req) => {
   return 'Password changed.';
 }));
 
+// ---------- backups ----------
+const backup = require('../backup');
+const fs = require('fs');
+const restoreUpload = multer({ dest: backup.BACKUP_DIR, limits: { fileSize: 4 * 1024 * 1024 * 1024 } });
+const callbackUrl = req => ((process.env.PUBLIC_URL || (req.protocol + '://' + req.get('host'))).replace(/\/$/, '')) + '/admin/backup/google/callback';
+router.get('/backup', requireRole('admin'), h(async (req, res) => {
+  const c = await backup.driveCreds();
+  let local = null;
+  try { const st = fs.statSync(backup.LATEST()); local = { size: st.size, at: st.mtime }; } catch {}
+  res.render('admin/backup', { title: 'Backup', local, drive: { hasClient: !!(c.id && c.secret), connected: !!c.refresh, fileId: c.fileId }, callback: callbackUrl(req), busy: backup.isBusy() });
+}));
+router.post('/backup/settings', requireRole('admin'), act(async (req) => {
+  const b = req.body;
+  if (['off', 'hourly', '6h', 'daily'].includes(b.backup_schedule)) await setSetting('backup_schedule', b.backup_schedule);
+  if (b.gdrive_client_id !== undefined && b.gdrive_client_id.trim()) await setSetting('gdrive_client_id', b.gdrive_client_id.trim().slice(0, 200));
+  if (b.gdrive_client_secret && b.gdrive_client_secret.trim()) await setSetting('gdrive_client_secret', b.gdrive_client_secret.trim().slice(0, 200));
+  await log(req.session.user.name, 'Updated backup settings');
+  return 'Backup settings saved.';
+}));
+router.post('/backup/now', requireRole('admin'), act(async () => {
+  const r = await backup.createBackup();
+  return `Backup done: ${(r.size / 1048576).toFixed(1)} MB` + (r.drive ? (String(r.drive).startsWith('failed') ? '. Google Drive ' + r.drive : ', uploaded to Google Drive.') : '. Connect Google Drive to keep a copy off this server.');
+}));
+router.get('/backup/download', requireRole('admin'), (req, res) => {
+  if (!fs.existsSync(backup.LATEST())) { flash(req, 'err', 'No backup yet. Press Back up now first.'); return res.redirect('/admin/backup'); }
+  res.download(backup.LATEST(), backup.FILE_NAME);
+});
+router.get('/backup/google/connect', requireRole('admin'), h(async (req, res) => {
+  const c = await backup.driveCreds();
+  if (!c.id || !c.secret) { flash(req, 'err', 'Add your Google client ID and secret first (steps on this page).'); return res.redirect('/admin/backup'); }
+  req.session.gstate = crypto.randomBytes(16).toString('hex');
+  req.session.save(() => res.redirect(backup.authUrl(c.id, callbackUrl(req), req.session.gstate)));
+}));
+router.get('/backup/google/callback', requireRole('admin'), h(async (req, res) => {
+  try {
+    if (!req.query.code || req.query.state !== req.session.gstate) throw new Error(req.query.error ? 'Google said: ' + req.query.error : 'The sign-in did not match. Try again.');
+    await backup.exchangeCode(String(req.query.code), callbackUrl(req));
+    await log(req.session.user.name, 'Connected Google Drive for backups');
+    flash(req, 'ok', 'Google Drive connected. Press Back up now to send the first copy.');
+  } catch (e) { flash(req, 'err', e.message); }
+  delete req.session.gstate;
+  res.redirect('/admin/backup');
+}));
+router.post('/backup/google/disconnect', requireRole('admin'), act(async (req) => {
+  await setSetting('gdrive_refresh_token', ''); await setSetting('gdrive_file_id', '');
+  await log(req.session.user.name, 'Disconnected Google Drive backups');
+  return 'Google Drive disconnected. The file already on Drive stays there.';
+}));
+const afterRestore = (req, res, r) => {
+  req.session.regenerate(() => {
+    req.session.flash = { type: 'ok', msg: `Restored ${r.rows} records from the backup made ${new Date(r.created_at).toLocaleString('en-GB')}. Sign in with an account from that backup.` };
+    req.session.save(() => res.redirect('/admin/login'));
+  });
+};
+router.post('/backup/restore', requireRole('admin'), restoreUpload.single('file'), h(async (req, res) => {
+  try {
+    if (String(req.body.confirm || '').trim().toUpperCase() !== 'RESTORE') throw new Error('Type RESTORE in the box to confirm.');
+    if (!req.file) throw new Error('Choose the backup file first.');
+    const r = await backup.restoreBackup(req.file.path, req.session.user.name);
+    fs.promises.unlink(req.file.path).catch(() => {});
+    afterRestore(req, res, r);
+  } catch (e) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    flash(req, 'err', 'Restore failed: ' + e.message); res.redirect('/admin/backup');
+  }
+}));
+router.post('/backup/restore-drive', requireRole('admin'), h(async (req, res) => {
+  try {
+    if (String(req.body.confirm || '').trim().toUpperCase() !== 'RESTORE') throw new Error('Type RESTORE in the box to confirm.');
+    const dest = require('path').join(backup.BACKUP_DIR, 'from-drive.tar.gz');
+    await fs.promises.mkdir(backup.BACKUP_DIR, { recursive: true });
+    await backup.downloadFromDrive(dest);
+    const r = await backup.restoreBackup(dest, req.session.user.name);
+    afterRestore(req, res, r);
+  } catch (e) { flash(req, 'err', 'Restore failed: ' + e.message); res.redirect('/admin/backup'); }
+}));
+
 // ---------- settings ----------
 router.get('/settings', requireRole('admin'), (req, res) => res.render('admin/settings', { title: 'Settings', model: ai.MODEL() }));
 router.post('/settings', requireRole('admin'), act(async (req) => {
   const b = req.body;
-  for (const k of ['site_name', 'tagline', 'contact_email', 'ga_id', 'n8n_publish_webhook', 'monthly_revenue_target', 'currency', 'auto_draft_limit']) {
+  for (const k of ['site_name', 'tagline', 'contact_email', 'ga_id', 'n8n_publish_webhook', 'monthly_revenue_target', 'currency', 'auto_draft_limit', 'auto_run_minutes']) {
     if (b[k] !== undefined) await setSetting(k, String(b[k]).trim().slice(0, 300));
   }
   if (b.ga_id && !/^G-[A-Z0-9]{6,12}$/.test(b.ga_id.trim())) throw new Error('Google Analytics ID should look like G-XXXXXXXXXX. Other settings were saved.');

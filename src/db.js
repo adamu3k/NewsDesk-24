@@ -38,6 +38,8 @@ const DEFAULT_SETTINGS = {
   n8n_publish_webhook: process.env.N8N_PUBLISH_WEBHOOK || '',
   monthly_revenue_target: '40000',
   currency: process.env.CURRENCY || 'GH₵',
+  auto_run_minutes: process.env.AUTO_RUN_MINUTES && parseInt(process.env.AUTO_RUN_MINUTES, 10) < 30 ? process.env.AUTO_RUN_MINUTES : '1',
+  backup_schedule: 'hourly',
   nav_bg: '#ffffff',
   nav_accent: '#d7193a',
   football_data_token: '',

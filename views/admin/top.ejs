@@ -9,7 +9,7 @@
 </head>
 <body>
 <% const nav = [['/admin','Control centre'],['/admin/pipeline','Story pipeline'],['/admin/articles','All stories'],['/admin/feeds','News sources'],['/admin/ads','Advertising'],['/admin/finance','Finance'],['/admin/analytics','Analytics']];
-   if (user.role === 'admin') nav.push(['/admin/users','Users'],['/admin/settings','Settings']); %>
+   if (user.role === 'admin') nav.push(['/admin/users','Users'],['/admin/settings','Settings'],['/admin/backup','Backup']); %>
 <div class="shell">
   <aside class="side">
     <a class="brand" href="/admin"><%= site.site_name %><small>AI control centre</small></a>

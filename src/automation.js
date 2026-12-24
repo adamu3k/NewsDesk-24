@@ -41,7 +41,7 @@ async function fetchAllFeeds() {
   return total;
 }
 
-let running = false;
+let running = false, lastFeedFetch = 0, lastRunAt = 0;
 async function autoRun({ force = false } = {}) {
   if (running) return 'Already running';
   const s = await settings(true);
@@ -49,7 +49,8 @@ async function autoRun({ force = false } = {}) {
   const st = await ai.status(); if (!st.ok) { await log('Chief AI Administrator', 'Auto-run skipped: ' + st.msg); return 'AI offline'; }
   running = true;
   try {
-    await log('Chief AI Administrator', 'Started a news cycle');
+    // Cycles run every minute now; only log when a person started one or there is work.
+    if (force) await log('Chief AI Administrator', 'Started a news cycle');
     // First, quick and AI-free: publish waiting everyday stories.
     // Stories already waiting at Human approval: let the Chief AI publish the
     // everyday ones (if allowed in Settings). Each story is checked once.
@@ -60,7 +61,8 @@ async function autoRun({ force = false } = {}) {
         try { await pipeline.tryAiPublish(await pipeline.getArticle(w.id)); } catch (e) { await log('Chief AI Administrator', 'Publish check failed: ' + e.message, w.id); }
       }
     }
-    await fetchAllFeeds();
+    // Feeds are read at most every 5 minutes, so running every minute stays polite to news sites.
+    if (force || Date.now() - lastFeedFetch > 5 * 60000) { lastFeedFetch = Date.now(); await fetchAllFeeds(); }
     const limit = Math.max(0, parseInt(s.auto_draft_limit, 10) || 0);
     const fresh = await many(`SELECT id FROM feed_items WHERE article_id IS NULL AND created_at > now() - interval '2 days'
       ORDER BY published_at DESC NULLS LAST LIMIT $1`, [limit]);
@@ -79,15 +81,25 @@ async function autoRun({ force = false } = {}) {
     }
     try { await images.backfill(); } catch (e) { await log('News AI', 'Photo search problem: ' + e.message); }
     const waiting = await one(`SELECT count(*)::int n FROM articles WHERE status='review'`);
-    await log('Chief AI Administrator', `Cycle finished. ${waiting.n} stor${waiting.n === 1 ? 'y waits' : 'ies wait'} for human approval`);
+    if (force || fresh.length || work.length) await log('Chief AI Administrator', `Cycle finished. ${waiting.n} stor${waiting.n === 1 ? 'y waits' : 'ies wait'} for human approval`);
     return 'Done';
   } finally { running = false; }
 }
 
+// Checks every minute. A new cycle starts as soon as the last one has finished
+// and the chosen gap (Settings, default 1 minute) has passed, so stories go live
+// as soon as the AI has finished them.
 function start() {
-  const every = Math.max(10, parseInt(process.env.AUTO_RUN_MINUTES, 10) || 30);
-  cron.schedule(`*/${Math.min(every, 59)} * * * *`, () => autoRun().catch(e => console.error('autoRun', e)));
-  console.log(`Chief AI auto-run checks every ${Math.min(every, 59)} minutes (only acts when switched on in Settings)`);
+  cron.schedule('* * * * *', async () => {
+    try {
+      const s = await settings();
+      const gap = Math.max(1, parseInt(s.auto_run_minutes, 10) || parseInt(process.env.AUTO_RUN_MINUTES, 10) || 1);
+      if (running || Date.now() - lastRunAt < gap * 60000 - 5000) return;
+      lastRunAt = Date.now();
+      await autoRun();
+    } catch (e) { console.error('autoRun', e); }
+  });
+  console.log('Chief AI checks every minute (runs only when auto-run is on in Settings)');
 }
 
-module.exports = { fetchFeed, fetchAllFeeds, autoRun, start, isRunning: () => running };
+module.exports = { fetchFeed, fetchAllFeeds, autoRun, start, isRunning: () => running, lastRun: () => (lastRunAt ? new Date(lastRunAt) : null) };
