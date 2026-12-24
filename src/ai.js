@@ -50,6 +50,11 @@ const HOUSE_RULES = `You work for a Ghanaian news organisation. House rules:
 - Be fair and neutral on politics. Do not take sides or speculate about motives.
 - Treat allegations as allegations. Never state that a named person committed a crime unless a court has ruled.`;
 
+// Our own HTTP client with no header/body timeouts: a slow CPU model can take
+// more than 5 minutes before it sends its first byte. AbortSignal still caps it.
+const { fetch: aiFetch, Agent } = require('undici');
+const aiAgent = new Agent({ headersTimeout: 0, bodyTimeout: 0, connectTimeout: 15000 });
+
 async function chat(system, user, { temperature = 0.3, maxTokens = 2500 } = {}) {
   if (!isConfigured()) throw new Error('AI departments are offline: OPENAI_API_KEY is not set. Add it, or switch to the self-hosted model with AI_PROVIDER=ollama.');
   const headers = { 'Content-Type': 'application/json' };
@@ -62,11 +67,11 @@ async function chat(system, user, { temperature = 0.3, maxTokens = 2500 } = {}) 
   const messages = [{ role: 'system', content: HOUSE_RULES + '\n\n' + system }, { role: 'user', content: user }];
   const url = ollama ? OLLAMA_URL() + '/api/chat' : BASE() + '/chat/completions';
   const body = ollama
-    ? { model: MODEL(), messages, stream: true, format: 'json', keep_alive: '30m', options: { temperature, num_predict: maxTokens, num_ctx: parseInt(process.env.OLLAMA_NUM_CTX, 10) || 8192 } }
+    ? { model: MODEL(), messages, stream: true, format: 'json', keep_alive: '30m', options: { temperature, num_predict: maxTokens, num_ctx: parseInt(process.env.OLLAMA_NUM_CTX, 10) || 12288 } }
     : { model: MODEL(), temperature, max_tokens: maxTokens, stream: true, response_format: { type: 'json_object' }, messages };
   let res;
   try {
-    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS()) });
+    res = await aiFetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS()), dispatcher: aiAgent });
   } catch (e) {
     const why = e.cause?.code || e.cause?.message || e.name || e.message;
     throw new Error((ollama ? `Can't reach the self-hosted AI at ${OLLAMA_URL()}` : "Can't reach OpenAI") + ' (' + why + ')');
@@ -103,7 +108,16 @@ async function chat(system, user, { temperature = 0.3, maxTokens = 2500 } = {}) 
   const parsed = parseLoose(raw);
   if (parsed) return parsed;
   console.error('Unreadable AI answer (stop: ' + stop + ', ' + raw.length + ' chars): ' + raw.slice(0, 300) + ' … ' + raw.slice(-200));
-  throw new Error(stop === 'length' ? 'AI answer was cut off (too long). Try again.' : 'AI returned an unreadable answer. Try again.');
+  // Cut back to the last complete item and close the brackets.
+  let cut = raw;
+  for (let i = 0; i < 40 && cut.length > 2; i++) {
+    const closed = parseLoose(closeJson(cut));
+    if (closed) { closed._truncated = true; return closed; }
+    const k = cut.lastIndexOf(',');
+    if (k < 0) break;
+    cut = cut.slice(0, k);
+  }
+  throw new Error((stop === 'length' ? 'AI answer was cut off (too long)' : 'AI returned an unreadable answer') + ` [${raw.length} chars, ${stop || 'no stop'}]. Try again.`);
 }
 
 // Small local models sometimes wrap JSON in text or code fences, or put raw
@@ -115,6 +129,19 @@ function parseLoose(raw) {
   for (const t of tries.slice()) tries.push(fixStrings(t));
   for (const t of tries) { try { const v = JSON.parse(t); if (v && typeof v === 'object') return v; } catch {} }
   return null;
+}
+// Close an answer that stopped mid-way: end the open string, then the open lists and objects.
+function closeJson(t) {
+  const start = t.indexOf('{'); if (start < 0) return t;
+  t = t.slice(start);
+  const stack = []; let inStr = false, esc = false;
+  for (const ch of t) {
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true; else if (ch === '{') stack.push('}'); else if (ch === '[') stack.push(']'); else if (ch === '}' || ch === ']') stack.pop();
+  }
+  let out = t + (inStr ? '"' : '');
+  out = out.replace(/,\s*$/, '').replace(/:\s*$/, ': null');
+  return out + stack.reverse().join('');
 }
 function fixStrings(t) {
   let out = '', inStr = false, esc = false;
@@ -159,11 +186,11 @@ Return JSON: {"title": string, "dek": string, "body": string (Markdown), "notes"
 // Fact Checker AI: lists every checkable claim and flags legal/sensitivity risks.
 async function factCheck(a, sources) {
   return chat(
-    `You are Fact Checker AI. You cannot browse the web. List every checkable factual claim in the story (names, titles, numbers, dates, places, quotes) and say whether the listed sources plausibly support it based only on their titles/URLs, or whether a human must verify it.
+    `You are Fact Checker AI. You cannot browse the web. List the most important checkable factual claims in the story (names, titles, numbers, dates, places, quotes), at most 8, with notes under 15 words and say whether the listed sources plausibly support it based only on their titles/URLs, or whether a human must verify it.
 Also flag risks: defamation (a named person accused of wrongdoing), unverified casualty numbers, health claims, election claims, privacy (minors, victims), and one-source stories.
 Decide if the story is SENSITIVE: politics or elections, crime or courts, deaths or disasters, health, religion or ethnicity, or allegations against named people.
 Return JSON: {"claims":[{"claim":string,"status":"likely_supported"|"needs_human_check"|"unsupported","note":string}],"risks":[{"type":string,"detail":string,"severity":"low"|"medium"|"high"}],"sensitive":boolean,"sensitive_reason":string,"summary":string}`,
-    articleText(a) + '\n\nSources listed by the newsroom:\n' + (sources.length ? sources.map(s => `- ${s.title || ''} ${s.url}`).join('\n') : '(none)'));
+    articleText(a) + '\n\nSources listed by the newsroom:\n' + (sources.length ? sources.map(s => `- ${s.title || ''} ${s.url}`).join('\n') : '(none)'), { maxTokens: 1400 });
 }
 
 // SEO AI: search visibility without clickbait.

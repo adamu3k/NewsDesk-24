@@ -73,6 +73,8 @@ async function runStage(id, actor = 'Chief AI Administrator') {
     await log('News AI', `Draft ready: "${a.title}"`, id);
   } else if (a.status === 'edit') {
     const r = await ai.editStory(a);
+    // Never let a cut-off answer shorten the story: keep the original body then.
+    if (r._truncated || !r.body || r.body.length < a.body.length * 0.6) r.body = a.body;
     await q('UPDATE articles SET title=$2, dek=$3, body=$4, editor_notes=$5, ai_assisted=true, updated_at=now() WHERE id=$1',
       [id, r.title || a.title, r.dek || a.dek, r.body || a.body, r.notes || '']);
     await log('Editor AI', `Edited "${r.title || a.title}"`, id);
